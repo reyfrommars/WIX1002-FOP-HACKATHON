@@ -1684,5 +1684,89 @@ document.getElementById("mainCategory")
         renderExpenses();
     </script>
 
+    <script>
+    // ---- CentsibleSpends <-> Java sync (added by Farihin) -------------------------------------
+    // Sends the data held in this page to the local Java server and shows what Java calculates.
+    // Java does all the calculations; this block only sends inputs and displays results.
+    (function () {
+        function clean(text) {
+            return String(text == null ? "" : text).replace(/[\r\n|]/g, " ").trim();
+        }
+
+        function profileText() {
+            const habits = profile.spendingHabits;
+            let text = "name=" + clean(profile.name) + "\n" +
+                "availableFunds=" + profile.availableFunds + "\n" +
+                "essentialExpenses=" + profile.essentialExpenses + "\n" +
+                "pattern=" + habits.spendingPattern + "\n";
+            if (habits.remainingExpenseEstimate !== null) {
+                text += "estimate=" + habits.remainingExpenseEstimate + "\n";
+            }
+            for (const goal of profile.savingsGoals) {
+                text += "goal=" + clean(goal.name) + "|" + goal.targetAmount + "|" + goal.currentSavings + "\n";
+            }
+            return text;
+        }
+
+        function expensesText() {
+            let text = "";
+            for (const e of profile.expenses) {
+                const category = e.category === "other" ? e.otherCategory : e.category;
+                text += "expense=" + e.date + "|" + clean(category) + "|" + e.amount + "|" +
+                    (e.essential ? "essential" : "optional") + "\n";
+            }
+            return text;
+        }
+
+        async function post(path, body) {
+            const response = await fetch(path, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain; charset=UTF-8" },
+                body: body
+            });
+            if (!response.ok) throw new Error(path + " failed");
+        }
+
+        function show(id, text) {
+            const element = document.getElementById(id);
+            element.textContent = text;
+            element.classList.remove("pending");
+        }
+
+        async function syncToJava() {
+            if (!profile.spendingHabits) return;       // setup not finished yet
+            try {
+                await post("/api/profile", profileText());
+                await post("/api/expenses", expensesText());
+                const response = await fetch("/api/dashboard");
+                if (!response.ok) throw new Error("dashboard failed");
+                const d = await response.json();
+
+                show("dashboardBudget", formatMoney(d.estimatedBudget));
+                show("dashboardProtected", formatMoney(d.protectedSavings));
+                show("dashboardForecast", d.forecastBasis === "NONE"
+                    ? "No estimate yet" : formatMoney(d.predictedExpenses));
+                const note = document.querySelector(".budget-panel .dash-note");
+                if (note) {
+                    note.textContent = "Funds after savings and essentials, minus predicted spending. " +
+                        "Spending pattern: " + d.spendingPattern + " · Prediction confidence: " + d.confidence + ".";
+                }
+            } catch (error) {
+                console.warn("Java sync unavailable:", error);
+            }
+        }
+
+        // Send requests one after another so Java never sees an older state last.
+        let queue = Promise.resolve();
+        function queueSync() { queue = queue.then(syncToJava); }
+
+        const originalShowDashboard = showDashboard;
+        showDashboard = function () { originalShowDashboard(); queueSync(); };
+
+        const originalRenderExpenses = renderExpenses;
+        renderExpenses = function () { originalRenderExpenses(); queueSync(); };
+    })();
+    </script>
+
 </body>
 </html>
