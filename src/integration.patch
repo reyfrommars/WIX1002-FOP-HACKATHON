@@ -1,0 +1,633 @@
+diff --git a/extension/content.js b/extension/content.js
+index 597ab25..f74fed1 100644
+--- a/extension/content.js
++++ b/extension/content.js
+@@ -695,10 +695,22 @@ chrome.runtime.sendMessage(
+ 
+         const data = response.data;
+ 
+-        result.textContent =
+-            "Java verified your checkout amount: RM" +
+-            Number(data.amount).toFixed(2) +
+-            ". Financial analysis pending.";
++        if (data.affordabilityScore !== undefined) {
++
++            result.textContent =
++                "Affordability score: " + data.affordabilityScore +
++                "/100 (" + data.riskLevel + " risk). " +
++                "Projected balance after this purchase: RM" +
++                Number(data.projectedBalance).toFixed(2) + ".";
++
++        } else {
++
++            result.textContent =
++                "Java verified your checkout amount: RM" +
++                Number(data.amount).toFixed(2) +
++                ". " + (data.message || "Financial analysis pending.");
++
++        }
+ 
+     }
+ );
+diff --git a/src/FinancialPosition.java b/src/FinancialPosition.java
+new file mode 100644
+index 0000000..94a5ea6
+--- /dev/null
++++ b/src/FinancialPosition.java
+@@ -0,0 +1,28 @@
++/**
++ * The seam between Hafsa's financial-management classes and Farihin's intelligence classes.
++ *
++ * Farihin's code only needs three numbers describing the student's CURRENT position.
++ * Today SessionPosition supplies them from the data the website sends to localhost.
++ * When Hafsa's FinanceManager is finished, she can simply write
++ *     public class FinanceManager implements FinancialPosition { ... }
++ * and Kefin passes it to IntelligenceService - nothing else has to change.
++ */
++public interface FinancialPosition {
++
++    /** Money the student has right now (includes money already set aside for savings). */
++    double getCurrentFunds();
++
++    /** Total already saved across all savings goals (protected, not spendable). */
++    double getProtectedSavings();
++
++    /** Essential expenses still to be paid this month. */
++    double getRemainingEssentials();
++
++    /**
++     * Funds left after reserved commitments. Savings and essentials are each subtracted
++     * exactly once, so the forecast (optional spending only) never double-counts them.
++     */
++    default double getUnreservedFunds() {
++        return getCurrentFunds() - getProtectedSavings() - getRemainingEssentials();
++    }
++}
+diff --git a/src/IntelligenceApi.java b/src/IntelligenceApi.java
+new file mode 100644
+index 0000000..fdbb487
+--- /dev/null
++++ b/src/IntelligenceApi.java
+@@ -0,0 +1,108 @@
++import com.sun.net.httpserver.HttpExchange;
++import com.sun.net.httpserver.HttpServer;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.time.DateTimeException;
++import java.time.LocalDate;
++import java.util.Locale;
++
++/**
++ * Local HTTP endpoints that let the website (localhost) feed Farihin's classes.
++ *   POST /api/profile    plain text, see SessionPosition
++ *   POST /api/expenses   plain text, see IntelligenceService.loadExpenses
++ *   GET  /api/dashboard  JSON
++ * Kefin: call IntelligenceApi.register(server, service) once in WebServer, and
++ * IntelligenceApi.buildAssessResponse(service, price) inside /api/assess.
++ * Owner: Farihin
++ */
++public final class IntelligenceApi {
++    private static final int MAX_BODY = 64 * 1024;
++
++    private IntelligenceApi() { }
++
++    public static void register(HttpServer server, IntelligenceService service) {
++        server.createContext("/api/profile", exchange -> handle(exchange, service, "POST", (body) -> {
++            service.loadProfile(body, LocalDate.now());
++            return "{\"status\":\"saved\"}";
++        }));
++        server.createContext("/api/expenses", exchange -> handle(exchange, service, "POST", (body) -> {
++            service.loadExpenses(body);
++            return "{\"status\":\"saved\"}";
++        }));
++        server.createContext("/api/dashboard", exchange -> handle(exchange, service, "GET", (body) ->
++            service.dashboardJson(LocalDate.now())));
++    }
++
++    /** What an endpoint does with the request body. */
++    private interface Action { String run(String body); }
++
++    private static void handle(HttpExchange exchange, IntelligenceService service, String method, Action action) throws IOException {
++        int status;
++        String response;
++        try {
++            if (!isAllowedRequest(exchange)) {
++                status = 403;
++                response = "{\"message\":\"Forbidden.\"}";
++            } else if (!exchange.getRequestMethod().equals(method)) {
++                status = 405;
++                response = "{\"message\":\"" + method + " required.\"}";
++            } else {
++                String body = "";
++                if (method.equals("POST")) {
++                    byte[] raw = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
++                    if (raw.length > MAX_BODY) throw new IllegalArgumentException("Request too large.");
++                    body = new String(raw, StandardCharsets.UTF_8);
++                }
++                response = action.run(body);
++                status = 200;
++            }
++        } catch (IllegalStateException e) {
++            status = 409;
++            response = "{\"message\":\"" + IntelligenceService.escape(e.getMessage()) + "\"}";
++        } catch (IllegalArgumentException | DateTimeException e) {
++            status = 400;
++            response = "{\"message\":\"" + IntelligenceService.escape(String.valueOf(e.getMessage())) + "\"}";
++        } catch (RuntimeException e) {
++            status = 500;
++            response = "{\"message\":\"Unexpected server error.\"}";
++        }
++        send(exchange, status, response);
++    }
++
++    /**
++     * Only the local website and the CentsibleSpends extension may talk to these endpoints.
++     * - Host must be localhost/127.0.0.1 (blocks DNS-rebinding from other websites).
++     * - Origin, if present, must be this local site or a Chrome extension (blocks other websites
++     *   from posting data or probing your finances).
++     */
++    public static boolean isAllowedRequest(HttpExchange exchange) {
++        int port = exchange.getHttpContext().getServer().getAddress().getPort();
++        String host = exchange.getRequestHeaders().getFirst("Host");
++        if (host == null || !(host.equals("localhost:" + port) || host.equals("127.0.0.1:" + port))) return false;
++        String origin = exchange.getRequestHeaders().getFirst("Origin");
++        if (origin == null) return true;
++        return origin.equals("http://localhost:" + port)
++            || origin.equals("http://127.0.0.1:" + port)
++            || origin.startsWith("chrome-extension://");
++    }
++
++    /** JSON for POST /api/assess once Java has verified the amount (price in RM). */
++    public static String buildAssessResponse(IntelligenceService service, double price) {
++        String amount = String.format(Locale.US, "%.2f", price);
++        if (!service.isReady()) {
++            return "{\"status\":\"pending\",\"currency\":\"MYR\",\"amount\":" + amount
++                 + ",\"message\":\"Complete setup on the website to receive an affordability score.\"}";
++        }
++        AffordabilityCalculator.Result r = service.assess(price, LocalDate.now());
++        return "{\"status\":\"success\",\"currency\":\"MYR\",\"amount\":" + amount + ", "
++             + service.assessmentFields(r) + "}";
++    }
++
++    private static void send(HttpExchange exchange, int status, String json) throws IOException {
++        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
++        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
++        exchange.sendResponseHeaders(status, bytes.length);
++        exchange.getResponseBody().write(bytes);
++        exchange.close();
++    }
++}
+diff --git a/src/IntelligenceService.java b/src/IntelligenceService.java
+new file mode 100644
+index 0000000..29b131f
+--- /dev/null
++++ b/src/IntelligenceService.java
+@@ -0,0 +1,169 @@
++import java.time.DateTimeException;
++import java.time.LocalDate;
++import java.time.YearMonth;
++import java.util.Locale;
++
++/**
++ * Connects the data held by the localhost website to Farihin's intelligence classes:
++ *
++ *   website data --> SessionPosition (Hafsa's boundary) + SpendingHistory
++ *                --> BehaviourAnalyzer --> ExpensePredictor --> AffordabilityCalculator
++ *
++ * Kefin: call assess(...) from /api/assess and from the console menu, and pass
++ * Result.toPromptSummary() to AIHelper.
++ * Owner: Farihin
++ */
++public class IntelligenceService {
++    private static final int MAX_EXPENSES = 5000;
++    /** Setting up in the last days of a month must not blow the estimate up into a huge "monthly" figure. */
++    private static final double MIN_REMAINING_FRACTION = 0.20;
++
++    private final BehaviourAnalyzer analyzer = new BehaviourAnalyzer();
++    private final ExpensePredictor predictor = new ExpensePredictor();
++    private final AffordabilityCalculator calculator = new AffordabilityCalculator();
++
++    private SessionPosition position;                       // null until the website posts a profile
++    private FinancialPosition hafsaPosition;                // optional: Hafsa's FinanceManager, once it exists
++    private SpendingHistory history = new SpendingHistory();
++    private String lastBasis = "NONE";
++
++    /** What the forecast was built from. */
++    private static class Forecast {
++        double amount;
++        String basis;                 // HISTORY | QUESTIONNAIRE | NONE
++        BehaviourProfile profile;     // used for pattern name, advice and confidence
++    }
++
++    // ------------------------------------------------------------ data in (from localhost)
++
++    public synchronized void loadProfile(String body, LocalDate today) {
++        position = SessionPosition.parse(body, today);
++    }
++
++    /**
++     * Replaces all spending records with the ones in the body. One line each:
++     *   expense=2026-11-03|food|12.50|optional      (optional | essential)
++     * Nothing is changed unless every line is valid.
++     */
++    public synchronized void loadExpenses(String body) {
++        SpendingHistory fresh = new SpendingHistory();
++        String[] lines = body.split("\\r?\\n");
++        int added = 0;
++        for (int i = 0; i < lines.length; i++) {
++            String line = lines[i].trim();
++            if (line.isEmpty()) continue;
++            if (!line.startsWith("expense=")) throw new IllegalArgumentException("Malformed expense line " + (i + 1) + ".");
++            if (++added > MAX_EXPENSES) throw new IllegalArgumentException("Too many expenses.");
++            String[] p = line.substring(8).split("\\|", -1);
++            if (p.length != 4) throw new IllegalArgumentException("Expense must be date|category|amount|type.");
++            LocalDate date;
++            try {
++                date = LocalDate.parse(p[0].trim());
++            } catch (DateTimeException e) {
++                throw new IllegalArgumentException("Invalid expense date: " + p[0]);
++            }
++            boolean essential;
++            if (p[3].trim().equals("essential")) essential = true;
++            else if (p[3].trim().equals("optional")) essential = false;
++            else throw new IllegalArgumentException("Expense type must be essential or optional.");
++            fresh.addRecord(date, p[1], SessionPosition.parseMoney(p[2].trim(), "expense amount"), essential);
++        }
++        history = fresh;
++    }
++
++    public synchronized boolean isReady() { return position != null; }
++
++    /**
++     * Optional. Once Hafsa's FinanceManager implements FinancialPosition, Kefin calls this and the
++     * funds / savings / essentials come from her class instead of the raw website data.
++     */
++    public synchronized void useFinancialPosition(FinancialPosition fp) { hafsaPosition = fp; }
++
++    /** Records used for the forecast (Kefin's FileManager saves/reloads these). */
++    public synchronized SpendingHistory getHistory() { return history; }
++
++    private FinancialPosition money() { return hafsaPosition != null ? hafsaPosition : position; }
++
++    // ------------------------------------------------------------ forecasting
++
++    private Forecast forecast(LocalDate today) {
++        int code = position.getPatternCode();
++        Forecast f = new Forecast();
++
++        // 1. Seed profile from the questionnaire.
++        //    The website asks for the money still expected THIS MONTH, so convert it to a monthly figure
++        //    using the spending pattern (what share of the month's spending is still to come).
++        BehaviourProfile unit = analyzer.createInitialProfile(1.0, code);
++        double remainingFractionAtSetup = predictor.predictRemainingExpenses(unit, position.getSetupDate());
++        double monthly = position.hasEstimate()
++                ? position.getEstimate() / Math.max(remainingFractionAtSetup, MIN_REMAINING_FRACTION)
++                : 0.0;
++        BehaviourProfile seed = analyzer.createInitialProfile(monthly, code);
++
++        // 2. Let real dated records refine it (completed months only).
++        BehaviourProfile profile = analyzer.updateProfile(seed, history, today);
++
++        if (profile.getCompletedMonthsUsed() > 0) {
++            f.amount = predictor.predictRemainingExpenses(profile, today);
++            f.basis = "HISTORY";
++            f.profile = profile;
++        } else if (position.hasEstimate()) {
++            // Not enough history: trust the student's own estimate.
++            boolean sameMonth = YearMonth.from(today).equals(YearMonth.from(position.getSetupDate()));
++            if (sameMonth && remainingFractionAtSetup > 0) {
++                double remainingNow = predictor.predictRemainingExpenses(unit, today);
++                f.amount = position.getEstimate() * Math.min(1.0, remainingNow / remainingFractionAtSetup);
++            } else if (sameMonth) {
++                f.amount = today.equals(position.getSetupDate()) ? position.getEstimate() : 0.0;
++            } else {
++                f.amount = predictor.predictRemainingExpenses(profile, today); // new month: use the monthly figure
++            }
++            f.basis = "QUESTIONNAIRE";
++            f.profile = profile;
++        } else {
++            // Nothing to learn from yet. Do not invent a number: forecast is 0 and confidence stays LOW.
++            f.amount = 0.0;
++            f.basis = "NONE";
++            f.profile = unit;   // only used for the pattern name/advice, its amounts are never used
++        }
++        return f;
++    }
++
++    // ------------------------------------------------------------ results
++
++    /** Full assessment of one checkout amount (RM). Throws IllegalStateException if no profile yet. */
++    public synchronized AffordabilityCalculator.Result assess(double amount, LocalDate today) {
++        if (position == null) throw new IllegalStateException("Profile not set up yet.");
++        Forecast f = forecast(today);
++        lastBasis = f.basis;
++        return calculator.assess(money().getUnreservedFunds(), f.amount, new Purchase(amount), f.profile);
++    }
++
++    /** JSON fields for /api/assess: everything from Result plus savings and the forecast basis. */
++    public synchronized String assessmentFields(AffordabilityCalculator.Result r) {
++        return r.toJsonFields() + String.format(Locale.US,
++                ", \"protectedSavings\": %.2f, \"forecastBasis\": \"%s\"",
++                money().getProtectedSavings(), lastBasis);
++    }
++
++    /** JSON for GET /api/dashboard (fills "Estimated budget", "Protected savings", "Predicted expenses"). */
++    public synchronized String dashboardJson(LocalDate today) {
++        if (position == null) throw new IllegalStateException("Profile not set up yet.");
++        Forecast f = forecast(today);
++        double unreserved = money().getUnreservedFunds();
++        double budget = Math.max(0, unreserved - f.amount);
++        return String.format(Locale.US,
++            "{\"currentFunds\": %.2f, \"protectedSavings\": %.2f, \"remainingEssentials\": %.2f, "
++          + "\"unreservedFunds\": %.2f, \"predictedExpenses\": %.2f, \"estimatedBudget\": %.2f, "
++          + "\"spendingPattern\": \"%s\", \"confidence\": \"%s\", \"forecastBasis\": \"%s\", "
++          + "\"advice\": \"%s\", \"expenseRecords\": %d}",
++            money().getCurrentFunds(), money().getProtectedSavings(), money().getRemainingEssentials(),
++            unreserved, f.amount, budget, f.profile.getPatternName(),
++            f.basis.equals("NONE") ? "LOW" : f.profile.getConfidence(), f.basis,
++            escape(f.profile.getAdvice()), history.getCount());
++    }
++
++    static String escape(String s) {
++        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
++    }
++}
+diff --git a/src/SessionPosition.java b/src/SessionPosition.java
+new file mode 100644
+index 0000000..9c1cd4a
+--- /dev/null
++++ b/src/SessionPosition.java
+@@ -0,0 +1,136 @@
++import java.time.LocalDate;
++
++/**
++ * The student's profile exactly as the localhost website sends it to POST /api/profile.
++ * Plain-text format, one "key=value" per line (parsed with String methods, plain arrays):
++ *
++ *   name=Ali
++ *   availableFunds=800
++ *   essentialExpenses=150
++ *   pattern=early            (early | middle | late | even | unsure)
++ *   estimate=200             (optional: other expected spending for the rest of this month)
++ *   goal=Laptop|1500|300     (name|targetAmount|alreadySaved, repeated, max 20)
++ *
++ * Owner: Farihin (adapter). Implements FinancialPosition for Hafsa's side of the boundary.
++ */
++public class SessionPosition implements FinancialPosition {
++    public static final int MAX_GOALS = 20;
++    private static final double MAX_MONEY = 1_000_000_000.0;
++
++    private String name = "";
++    private double funds;
++    private double essentials;
++    private int pattern = BehaviourProfile.CONSISTENT;
++    private double estimate = Double.NaN;   // NaN = student left it blank
++    private LocalDate setupDate;
++
++    private final String[] goalNames = new String[MAX_GOALS];
++    private final double[] goalTargets = new double[MAX_GOALS];
++    private final double[] goalSaved = new double[MAX_GOALS];
++    private int goalCount = 0;
++
++    private SessionPosition() { }
++
++    /** Parses the text body. Throws IllegalArgumentException with a short message if anything is invalid. */
++    public static SessionPosition parse(String body, LocalDate today) {
++        SessionPosition p = new SessionPosition();
++        p.setupDate = today;
++        boolean haveFunds = false, haveEssentials = false, havePattern = false;
++
++        String[] lines = body.split("\\r?\\n");
++        for (int i = 0; i < lines.length; i++) {
++            String line = lines[i].trim();
++            if (line.isEmpty()) continue;
++            int eq = line.indexOf('=');
++            if (eq <= 0) throw new IllegalArgumentException("Malformed profile line " + (i + 1) + ".");
++            String key = line.substring(0, eq).trim();
++            String value = line.substring(eq + 1).trim();
++
++            switch (key) {
++                case "name":
++                    p.name = value.length() > 100 ? value.substring(0, 100) : value;
++                    break;
++                case "availableFunds":
++                    p.funds = parseMoney(value, "availableFunds");
++                    haveFunds = true;
++                    break;
++                case "essentialExpenses":
++                    p.essentials = parseMoney(value, "essentialExpenses");
++                    haveEssentials = true;
++                    break;
++                case "pattern":
++                    p.pattern = parsePattern(value);
++                    havePattern = true;
++                    break;
++                case "estimate":
++                    if (!value.isEmpty()) p.estimate = parseMoney(value, "estimate");
++                    break;
++                case "goal":
++                    p.addGoal(value);
++                    break;
++                default:
++                    throw new IllegalArgumentException("Unknown profile field: " + key);
++            }
++        }
++        if (!haveFunds || !haveEssentials || !havePattern) {
++            throw new IllegalArgumentException("Profile must include availableFunds, essentialExpenses and pattern.");
++        }
++        return p;
++    }
++
++    private void addGoal(String value) {
++        if (goalCount >= MAX_GOALS) throw new IllegalArgumentException("Too many savings goals (max " + MAX_GOALS + ").");
++        String[] parts = value.split("\\|", -1);
++        if (parts.length < 3) throw new IllegalArgumentException("Savings goal must be name|target|saved.");
++        goalNames[goalCount] = parts[0].trim();
++        goalTargets[goalCount] = parseMoney(parts[1].trim(), "goal target");
++        goalSaved[goalCount] = parseMoney(parts[2].trim(), "goal saved amount");
++        goalCount++;
++    }
++
++    static double parseMoney(String text, String field) {
++        double v;
++        try {
++            v = Double.parseDouble(text);
++        } catch (NumberFormatException e) {
++            throw new IllegalArgumentException("Invalid number for " + field + ".");
++        }
++        if (Double.isNaN(v) || Double.isInfinite(v) || v < 0 || v > MAX_MONEY) {
++            throw new IllegalArgumentException("Invalid amount for " + field + ".");
++        }
++        return v;
++    }
++
++    /** Website radio values -> BehaviourProfile questionnaire codes. */
++    private static int parsePattern(String value) {
++        switch (value) {
++            case "early":  return BehaviourProfile.EARLY;
++            case "middle": return BehaviourProfile.MIDDLE;
++            case "late":   return BehaviourProfile.LATE;
++            case "even":
++            case "unsure": return BehaviourProfile.CONSISTENT;
++            default: throw new IllegalArgumentException("Unknown spending pattern: " + value);
++        }
++    }
++
++    // ---- FinancialPosition ----
++    @Override public double getCurrentFunds()       { return funds; }
++    @Override public double getRemainingEssentials() { return essentials; }
++
++    @Override public double getProtectedSavings() {
++        double total = 0;
++        for (int i = 0; i < goalCount; i++) total += goalSaved[i];
++        return total;
++    }
++
++    // ---- questionnaire answers used by Farihin's classes ----
++    public int getPatternCode()       { return pattern; }
++    public boolean hasEstimate()      { return !Double.isNaN(estimate); }
++    public double getEstimate()       { return estimate; }
++    public LocalDate getSetupDate()   { return setupDate; }
++    public String getName()           { return name; }
++    public int getGoalCount()         { return goalCount; }
++    public String getGoalName(int i)  { return goalNames[i]; }
++    public double getGoalTarget(int i){ return goalTargets[i]; }
++    public double getGoalSaved(int i) { return goalSaved[i]; }
++}
+diff --git a/src/WebServer.java b/src/WebServer.java
+index 66a6742..b08af1e 100644
+--- a/src/WebServer.java
++++ b/src/WebServer.java
+@@ -14,6 +14,10 @@ public class WebServer {
+             new InetSocketAddress("127.0.0.1", 8080), 0
+         );
+ 
++        // Farihin's intelligence layer: receives the website's data from localhost
++        final IntelligenceService intelligence = new IntelligenceService();
++        IntelligenceApi.register(server, intelligence);
++
+         // Create a test endpoint
+         server.createContext("/health", exchange -> {
+ 
+@@ -63,6 +67,13 @@ server.createContext("/api/assess", exchange -> {
+         response =
+             "{\"message\":\"POST required.\"}";
+ 
++    } else if (!IntelligenceApi.isAllowedRequest(exchange)) {
++
++        statusCode = 403;
++
++        response =
++            "{\"message\":\"Forbidden.\"}";
++
+     } else {
+ 
+         byte[] requestBody =
+@@ -120,10 +131,8 @@ if (amount.matches("(?i).+\\s*(RM|MYR)$")) {
+ 
+                 statusCode = 200;
+ 
+-                response =
+-                    "{\"status\":\"pending\"," +
+-                    "\"currency\":\"MYR\"," +
+-                    "\"amount\":" + price + "}";
++                // Java assessment: score, risk, forecast (Farihin) - falls back to "pending" until setup is done
++                response = IntelligenceApi.buildAssessResponse(intelligence, price);
+ 
+             }
+ 
+diff --git a/website/index.html b/website/index.html
+index 1351137..c92c5ab 100644
+--- a/website/index.html
++++ b/website/index.html
+@@ -1684,5 +1684,89 @@ document.getElementById("mainCategory")
+         renderExpenses();
+     </script>
+ 
++    <script>
++    // ---- CentsibleSpends <-> Java sync (added by Farihin) -------------------------------------
++    // Sends the data held in this page to the local Java server and shows what Java calculates.
++    // Java does all the calculations; this block only sends inputs and displays results.
++    (function () {
++        function clean(text) {
++            return String(text == null ? "" : text).replace(/[\r\n|]/g, " ").trim();
++        }
++
++        function profileText() {
++            const habits = profile.spendingHabits;
++            let text = "name=" + clean(profile.name) + "\n" +
++                "availableFunds=" + profile.availableFunds + "\n" +
++                "essentialExpenses=" + profile.essentialExpenses + "\n" +
++                "pattern=" + habits.spendingPattern + "\n";
++            if (habits.remainingExpenseEstimate !== null) {
++                text += "estimate=" + habits.remainingExpenseEstimate + "\n";
++            }
++            for (const goal of profile.savingsGoals) {
++                text += "goal=" + clean(goal.name) + "|" + goal.targetAmount + "|" + goal.currentSavings + "\n";
++            }
++            return text;
++        }
++
++        function expensesText() {
++            let text = "";
++            for (const e of profile.expenses) {
++                const category = e.category === "other" ? e.otherCategory : e.category;
++                text += "expense=" + e.date + "|" + clean(category) + "|" + e.amount + "|" +
++                    (e.essential ? "essential" : "optional") + "\n";
++            }
++            return text;
++        }
++
++        async function post(path, body) {
++            const response = await fetch(path, {
++                method: "POST",
++                headers: { "Content-Type": "text/plain; charset=UTF-8" },
++                body: body
++            });
++            if (!response.ok) throw new Error(path + " failed");
++        }
++
++        function show(id, text) {
++            const element = document.getElementById(id);
++            element.textContent = text;
++            element.classList.remove("pending");
++        }
++
++        async function syncToJava() {
++            if (!profile.spendingHabits) return;       // setup not finished yet
++            try {
++                await post("/api/profile", profileText());
++                await post("/api/expenses", expensesText());
++                const response = await fetch("/api/dashboard");
++                if (!response.ok) throw new Error("dashboard failed");
++                const d = await response.json();
++
++                show("dashboardBudget", formatMoney(d.estimatedBudget));
++                show("dashboardProtected", formatMoney(d.protectedSavings));
++                show("dashboardForecast", d.forecastBasis === "NONE"
++                    ? "No estimate yet" : formatMoney(d.predictedExpenses));
++                const note = document.querySelector(".budget-panel .dash-note");
++                if (note) {
++                    note.textContent = "Funds after savings and essentials, minus predicted spending. " +
++                        "Spending pattern: " + d.spendingPattern + " · Prediction confidence: " + d.confidence + ".";
++                }
++            } catch (error) {
++                console.warn("Java sync unavailable:", error);
++            }
++        }
++
++        // Send requests one after another so Java never sees an older state last.
++        let queue = Promise.resolve();
++        function queueSync() { queue = queue.then(syncToJava); }
++
++        const originalShowDashboard = showDashboard;
++        showDashboard = function () { originalShowDashboard(); queueSync(); };
++
++        const originalRenderExpenses = renderExpenses;
++        renderExpenses = function () { originalRenderExpenses(); queueSync(); };
++    })();
++    </script>
++
+ </body>
+ </html>
+\ No newline at end of file

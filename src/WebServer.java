@@ -14,6 +14,10 @@ public class WebServer {
             new InetSocketAddress("127.0.0.1", 8080), 0
         );
 
+        // Farihin's intelligence layer: receives the website's data from localhost
+        final IntelligenceService intelligence = new IntelligenceService();
+        IntelligenceApi.register(server, intelligence);
+
         // Create a test endpoint
         server.createContext("/health", exchange -> {
 
@@ -62,6 +66,13 @@ server.createContext("/api/assess", exchange -> {
 
         response =
             "{\"message\":\"POST required.\"}";
+
+    } else if (!IntelligenceApi.isAllowedRequest(exchange)) {
+
+        statusCode = 403;
+
+        response =
+            "{\"message\":\"Forbidden.\"}";
 
     } else {
 
@@ -120,10 +131,8 @@ if (amount.matches("(?i).+\\s*(RM|MYR)$")) {
 
                 statusCode = 200;
 
-                response =
-                    "{\"status\":\"pending\"," +
-                    "\"currency\":\"MYR\"," +
-                    "\"amount\":" + price + "}";
+                // Java assessment: score, risk, forecast (Farihin) - falls back to "pending" until setup is done
+                response = IntelligenceApi.buildAssessResponse(intelligence, price);
 
             }
 
