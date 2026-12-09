@@ -1,7 +1,12 @@
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-
+/**
+ * Predicts the OPTIONAL spending still expected for the rest of this month.
+ * Essentials are excluded on purpose: Hafsa's "unreserved funds" already
+ * subtract remaining essentials, so including them here would double-count.
+ * Owner: Farihin
+ */
 public class ExpensePredictor {
 
     /**

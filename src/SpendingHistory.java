@@ -1,20 +1,21 @@
+import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.util.Arrays;
 
 /**
- * Stores dated historical spending records (uses an array + counter).
+ * Stores dated historical spending records using a plain array and a counter.
+ * Includes text-file helpers so Kefin's FileManager can save/reload records.
  * Owner: Farihin
  */
 public class SpendingHistory {
 
     /** One dated expense. */
-    public static class Record {
+    public static class SpendingRecord {
         private final int day, month, year;
         private final String category;
         private final double amount;
         private final boolean essential;
 
-        public Record(int day, int month, int year, String category, double amount, boolean essential) {
+        public SpendingRecord(int day, int month, int year, String category, double amount, boolean essential) {
             this.day = day;
             this.month = month;
             this.year = year;
@@ -30,14 +31,19 @@ public class SpendingHistory {
         public double getAmount()    { return amount; }
         public boolean isEssential() { return essential; }
 
-        /** A single number identifying the month, e.g. Dec 2026 = 2026*12 + 11. */
+        /** One number identifying the month, e.g. Dec 2026 = 2026*12 + 11. */
         public int getMonthIndex()   { return year * 12 + (month - 1); }
 
         /** 0 = early (day 1-10), 1 = middle (11-20), 2 = late (21-end). */
         public int getPeriod()       { return day <= 10 ? 0 : (day <= 20 ? 1 : 2); }
+
+        /** File format: day|month|year|category|amount|essential */
+        public String toFileLine() {
+            return day + "|" + month + "|" + year + "|" + category + "|" + amount + "|" + essential;
+        }
     }
 
-    private Record[] records = new Record[50];
+    private SpendingRecord[] records = new SpendingRecord[50];
     private int count = 0;
 
     public void addRecord(LocalDate date, String category, double amount, boolean essential) {
@@ -45,26 +51,36 @@ public class SpendingHistory {
     }
 
     public void addRecord(int day, int month, int year, String category, double amount, boolean essential) {
-        LocalDate.of(year, month, day); // throws DateTimeException if the date is invalid
+        try {
+            LocalDate.of(year, month, day);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("Invalid date: " + day + "/" + month + "/" + year);
+        }
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0) {
             throw new IllegalArgumentException("Expense amount must be a positive number.");
         }
         if (category == null || category.trim().isEmpty()) category = "Other";
-        if (count == records.length) {
-            records = Arrays.copyOf(records, records.length * 2);
-        }
-        records[count++] = new Record(day, month, year, category.trim(), amount, essential);
+        category = category.trim().replace('|', '-'); // '|' is our file separator
+        if (count == records.length) grow();
+        records[count++] = new SpendingRecord(day, month, year, category, amount, essential);
     }
 
-    public int getCount()          { return count; }
-    public boolean isEmpty()       { return count == 0; }
+    private void grow() {
+        SpendingRecord[] bigger = new SpendingRecord[records.length * 2];
+        for (int i = 0; i < count; i++) bigger[i] = records[i];
+        records = bigger;
+    }
 
-    public Record getRecord(int i) {
+    public int getCount()    { return count; }
+    public boolean isEmpty() { return count == 0; }
+    public void clear()      { count = 0; }
+
+    public SpendingRecord getRecord(int i) {
         if (i < 0 || i >= count) throw new IndexOutOfBoundsException("No record at index " + i);
         return records[i];
     }
 
-    /** Month indexes (see Record.getMonthIndex) that have at least one record. */
+    /** Month indexes (see SpendingRecord.getMonthIndex) that have at least one record. */
     public int[] getDistinctMonthIndexes() {
         int[] tmp = new int[count];
         int n = 0;
@@ -76,14 +92,16 @@ public class SpendingHistory {
             }
             if (!found) tmp[n++] = idx;
         }
-        return Arrays.copyOf(tmp, n);
+        int[] result = new int[n];
+        for (int j = 0; j < n; j++) result[j] = tmp[j];
+        return result;
     }
 
     /** Total optional (non-essential) spending in a given month. */
     public double totalOptionalInMonth(int year, int month) {
         double total = 0;
         for (int i = 0; i < count; i++) {
-            Record r = records[i];
+            SpendingRecord r = records[i];
             if (!r.isEssential() && r.getYear() == year && r.getMonth() == month) total += r.getAmount();
         }
         return total;
@@ -95,7 +113,7 @@ public class SpendingHistory {
         double[] totals = new double[count];
         int n = 0;
         for (int i = 0; i < count; i++) {
-            Record r = records[i];
+            SpendingRecord r = records[i];
             if (r.isEssential()) continue;
             int idx = -1;
             for (int j = 0; j < n; j++) {
@@ -108,5 +126,27 @@ public class SpendingHistory {
         int best = 0;
         for (int j = 1; j < n; j++) if (totals[j] > totals[best]) best = j;
         return names[best];
+    }
+
+    // ---------- text-file support (for Kefin's FileManager) ----------
+
+    /** One line per record, ready to write to a .txt file. */
+    public String[] toFileLines() {
+        String[] lines = new String[count];
+        for (int i = 0; i < count; i++) lines[i] = records[i].toFileLine();
+        return lines;
+    }
+
+    /** Loads one line written by toFileLines(). Blank lines are ignored; bad lines throw IllegalArgumentException. */
+    public void addFromFileLine(String line) {
+        if (line == null || line.trim().isEmpty()) return;
+        String[] p = line.trim().split("\\|");
+        if (p.length != 6) throw new IllegalArgumentException("Corrupt spending record: " + line);
+        try {
+            addRecord(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                      p[3], Double.parseDouble(p[4]), Boolean.parseBoolean(p[5]));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Corrupt spending record: " + line);
+        }
     }
 }

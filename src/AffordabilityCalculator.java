@@ -19,10 +19,10 @@ public class AffordabilityCalculator {
     public static class Result {
         private final double unreservedFunds, predictedExpenses, purchaseAmount, projectedBalance;
         private final int score;
-        private final String riskLevel, confidence;
+        private final String riskLevel, confidence, patternName, advice;
 
         Result(double unreserved, double predicted, double purchase, double projected,
-               int score, String riskLevel, String confidence) {
+               int score, String riskLevel, String confidence, String patternName, String advice) {
             this.unreservedFunds = unreserved;
             this.predictedExpenses = predicted;
             this.purchaseAmount = purchase;
@@ -30,6 +30,8 @@ public class AffordabilityCalculator {
             this.score = score;
             this.riskLevel = riskLevel;
             this.confidence = confidence;
+            this.patternName = patternName;
+            this.advice = advice;
         }
 
         public double getUnreservedFunds()   { return unreservedFunds; }
@@ -39,13 +41,16 @@ public class AffordabilityCalculator {
         public int getScore()                { return score; }
         public String getRiskLevel()         { return riskLevel; }
         public String getConfidence()        { return confidence; }
+        public String getPatternName()       { return patternName; }
+        public String getAdvice()            { return advice; }
 
         /** Fields for /api/assess. Kefin adds status, currency, amount, protectedSavings, aiExplanation. */
         public String toJsonFields() {
             return String.format(Locale.US,
                 "\"affordabilityScore\": %d, \"riskLevel\": \"%s\", \"predictedExpenses\": %.2f, "
-              + "\"projectedBalance\": %.2f, \"unreservedFunds\": %.2f, \"confidence\": \"%s\"",
-                score, riskLevel, predictedExpenses, projectedBalance, unreservedFunds, confidence);
+              + "\"projectedBalance\": %.2f, \"unreservedFunds\": %.2f, \"confidence\": \"%s\", "
+              + "\"spendingPattern\": \"%s\"",
+                score, riskLevel, predictedExpenses, projectedBalance, unreservedFunds, confidence, patternName);
         }
 
         /** Plain-text facts for Kefin to put in the ILMU prompt. */
@@ -55,23 +60,44 @@ public class AffordabilityCalculator {
               + "Predicted optional spending for the rest of the month: RM%.2f. "
               + "Projected balance after purchase: RM%.2f. Affordability score: %d/100. "
               + "Risk level: %s. Prediction confidence: %s. "
+              + "Spending pattern: %s. %s "
               + "These numbers were calculated by the Java application; explain them, do not recalculate them.",
-                purchaseAmount, unreservedFunds, predictedExpenses, projectedBalance, score, riskLevel, confidence);
+                purchaseAmount, unreservedFunds, predictedExpenses, projectedBalance, score, riskLevel, confidence,
+                patternName, advice);
+        }
+
+        /** Text for the Scanner console menu and the reports. */
+        public String toDisplayString() {
+            return String.format(Locale.US,
+                "Affordability score : %d/100 (%s risk)%n"
+              + "Funds after savings and essentials : RM%.2f%n"
+              + "Predicted optional spending (rest of month) : RM%.2f%n"
+              + "Purchase amount : RM%.2f%n"
+              + "Projected balance after purchase : RM%.2f%n"
+              + "Spending pattern : %s | Prediction confidence : %s",
+                score, riskLevel, unreservedFunds, predictedExpenses, purchaseAmount, projectedBalance,
+                patternName, confidence);
         }
     }
 
     public Result assess(double unreservedFunds, double predictedExpenses, Purchase purchase, String confidence) {
+        return assess(unreservedFunds, predictedExpenses, purchase, confidence, "UNKNOWN", "");
+    }
+
+    private Result assess(double unreservedFunds, double predictedExpenses, Purchase purchase,
+                          String confidence, String patternName, String advice) {
         if (Double.isNaN(unreservedFunds) || Double.isNaN(predictedExpenses) || predictedExpenses < 0) {
             throw new IllegalArgumentException("Invalid financial data for assessment.");
         }
         double projected = unreservedFunds - predictedExpenses - purchase.getAmount();
         int score = calculateScore(unreservedFunds, projected, purchase.getAmount());
         return new Result(unreservedFunds, predictedExpenses, purchase.getAmount(),
-                projected, score, classify(score, projected), confidence);
+                projected, score, classify(score, projected), confidence, patternName, advice);
     }
 
     public Result assess(double unreservedFunds, double predictedExpenses, Purchase purchase, BehaviourProfile profile) {
-        return assess(unreservedFunds, predictedExpenses, purchase, profile.getConfidence());
+        return assess(unreservedFunds, predictedExpenses, purchase, profile.getConfidence(),
+                profile.getPatternName(), profile.getAdvice());
     }
 
     /**

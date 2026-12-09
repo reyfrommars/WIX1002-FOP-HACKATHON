@@ -14,7 +14,8 @@ public class BehaviourAnalyzer {
      * @param heaviestPeriod BehaviourProfile.EARLY / MIDDLE / LATE / CONSISTENT
      */
     public BehaviourProfile createInitialProfile(double monthlyOptionalEstimate, int heaviestPeriod) {
-        if (Double.isNaN(monthlyOptionalEstimate) || monthlyOptionalEstimate < 0) {
+        if (Double.isNaN(monthlyOptionalEstimate) || Double.isInfinite(monthlyOptionalEstimate)
+                || monthlyOptionalEstimate < 0) {
             throw new IllegalArgumentException("Monthly spending estimate cannot be negative.");
         }
         double[] share;
@@ -24,9 +25,9 @@ public class BehaviourAnalyzer {
             case BehaviourProfile.LATE:   share = new double[]{0.2, 0.2, 0.6}; break;
             default:                      share = new double[]{1 / 3.0, 1 / 3.0, 1 / 3.0};
         }
-        return new BehaviourProfile(monthlyOptionalEstimate * share[0],
-                                    monthlyOptionalEstimate * share[1],
-                                    monthlyOptionalEstimate * share[2]);
+        return BehaviourProfile.create(monthlyOptionalEstimate * share[0],
+                                       monthlyOptionalEstimate * share[1],
+                                       monthlyOptionalEstimate * share[2]);
     }
 
     /**
@@ -41,16 +42,16 @@ public class BehaviourAnalyzer {
         int[] months = history.getDistinctMonthIndexes();
         int completed = 0;
         double weightedMonths = 0;
-        for (int idx : months) {
-            if (idx < currentIdx) {
+        for (int i = 0; i < months.length; i++) {
+            if (months[i] < currentIdx) {
                 completed++;
-                weightedMonths += weight(currentIdx - idx);
+                weightedMonths += weight(currentIdx - months[i]);
             }
         }
 
-        // Insufficient data: keep the questionnaire profile.
+        // Insufficient data: keep the questionnaire numbers.
         if (completed == 0) {
-            BehaviourProfile copy = new BehaviourProfile(initial.getPeriodAmount(0),
+            BehaviourProfile copy = BehaviourProfile.create(initial.getPeriodAmount(0),
                     initial.getPeriodAmount(1), initial.getPeriodAmount(2));
             copy.setCompletedMonthsUsed(0);
             copy.setTopCategory(history.getTopOptionalCategory());
@@ -59,7 +60,7 @@ public class BehaviourAnalyzer {
 
         double[] weightedSum = new double[3];
         for (int i = 0; i < history.getCount(); i++) {
-            SpendingHistory.Record r = history.getRecord(i);
+            SpendingHistory.SpendingRecord r = history.getRecord(i);
             int idx = r.getMonthIndex();
             if (idx >= currentIdx || r.isEssential()) continue;
             weightedSum[r.getPeriod()] += r.getAmount() * weight(currentIdx - idx);
@@ -67,7 +68,7 @@ public class BehaviourAnalyzer {
 
         // Trust real data more as more months accumulate (full trust after 3 months).
         double w = Math.min(1.0, completed / (double) FULL_CONFIDENCE_MONTHS);
-        if (initial.getMonthlyOptionalSpending() <= 0) w = 1.0; // no questionnaire estimate to blend with
+        if (initial.getMonthlyOptionalSpending() <= 0) w = 1.0; // nothing from the questionnaire to blend with
 
         double[] blended = new double[3];
         for (int p = 0; p < 3; p++) {
@@ -75,7 +76,7 @@ public class BehaviourAnalyzer {
             blended[p] = w * actual + (1 - w) * initial.getPeriodAmount(p);
         }
 
-        BehaviourProfile updated = new BehaviourProfile(blended[0], blended[1], blended[2]);
+        BehaviourProfile updated = BehaviourProfile.create(blended[0], blended[1], blended[2]);
         updated.setCompletedMonthsUsed(completed);
         updated.setTopCategory(history.getTopOptionalCategory());
         return updated;
