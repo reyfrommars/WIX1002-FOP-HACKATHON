@@ -695,10 +695,22 @@ chrome.runtime.sendMessage(
 
         const data = response.data;
 
-        result.textContent =
-            "Java verified your checkout amount: RM" +
-            Number(data.amount).toFixed(2) +
-            ". Financial analysis pending.";
+        if (data.affordabilityScore !== undefined) {
+
+            result.textContent =
+                "Affordability score: " + data.affordabilityScore +
+                "/100 (" + data.riskLevel + " risk). " +
+                "Projected balance after this purchase: RM" +
+                Number(data.projectedBalance).toFixed(2) + ".";
+
+        } else {
+
+            result.textContent =
+                "Java verified your checkout amount: RM" +
+                Number(data.amount).toFixed(2) +
+                ". " + (data.message || "Financial analysis pending.");
+
+        }
 
     }
 );
