@@ -37,4 +37,4 @@ target/
 
 # Generated AI logs
 ai_log.txt
-*.class
+
