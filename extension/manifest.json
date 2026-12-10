@@ -1,34 +1,16 @@
 {
     "manifest_version": 3,
     "name": "CentsibleSpends",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Adaptive financial assistant for smarter online spending.",
-
-    "action": {
-        "default_popup": "popup.html",
-        "default_title": "CentsibleSpends"
-    },
-
-    "background": {
-        "service_worker": "background.js"
-    },
-
-    "host_permissions": [
-        "http://127.0.0.1/*"
-    ],
-
-    "content_scripts": [
-        {
-            "matches": [
-                "http://*/*",
-                "https://*/*"
-            ],
-            "exclude_matches": [
-                "http://localhost/*",
-                "http://127.0.0.1/*"
-            ],
-            "js": ["content.js"],
-            "run_at": "document_idle"
-        }
-    ]
+    "action": {"default_popup": "popup.html", "default_title": "CentsibleSpends"},
+    "background": {"service_worker": "background.js"},
+    "permissions": ["activeTab"],
+    "host_permissions": ["http://127.0.0.1/*"],
+    "content_scripts": [{
+        "matches": ["http://*/*", "https://*/*"],
+        "exclude_matches": ["http://localhost/*", "http://127.0.0.1/*"],
+        "js": ["content.js", "vision-hint.js"],
+        "run_at": "document_idle"
+    }]
 }
