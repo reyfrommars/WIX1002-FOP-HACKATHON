@@ -2,48 +2,366 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>CentsibleSpends</title>
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            width: 300px;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-            background: #f5f8f6;
-            color: #174f42;
+            width: 350px;
+            margin: 0;
+            padding: 22px;
+            background: #101916;
+            color: #e1eee7;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color-scheme: dark;
         }
 
         h1 {
-            font-size: 24px;
-            margin-bottom: 5px;
+            font-size: 25px;
+            letter-spacing: -1px;
+            margin: 0;
         }
 
-        button {
-            width: 100%;
+        h2 {
+            font-size: 21px;
+            letter-spacing: -0.5px;
+            margin: 18px 0 8px;
+        }
+
+        p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #9eb8aa;
+        }
+
+        .eyebrow {
+            font-size: 10px;
+            letter-spacing: 1.6px;
+            color: #a6cbb9;
+            margin-top: 7px;
+        }
+
+        .connection {
+            display: flex;
+            align-items: center;
+            gap: 8px;
             padding: 12px;
-            background: #174f42;
-            color: white;
+            margin-top: 18px;
+            background: #192821;
+            border: 1px solid #35483f;
+            border-radius: 9px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d4aa65;
+            flex-shrink: 0;
+        }
+
+        .connected .dot {
+            background: #82b39d;
+        }
+
+        .disconnected .dot {
+            background: #ed969a;
+        }
+
+        #connectionStatus {
+            font-size: 11px;
+            flex: 1;
+        }
+
+        #testButton {
+            background: transparent;
             border: none;
-            border-radius: 8px;
+            color: #a6cbb9;
+            font-size: 11px;
             cursor: pointer;
         }
 
-        #result {
+        label {
+            display: block;
+            font-size: 12px;
+            margin: 18px 0 8px;
+        }
+
+        .amount-field {
+            display: flex;
+            align-items: center;
+            background: #192821;
+            border: 1px solid #35483f;
+            border-radius: 9px;
+            padding-left: 14px;
+        }
+
+        .amount-field span {
+            color: #a6cbb9;
+            font-size: 13px;
+        }
+
+        input {
+            width: 100%;
+            min-width: 0;
+            background: transparent;
+            color: #e1eee7;
+            padding: 14px 12px;
+            font-size: 18px;
+            border: none;
+            outline: none;
+        }
+
+        .amount-field:focus-within {
+            border-color: #a6cbb9;
+        }
+
+        .primary {
+            width: 100%;
+            border: none;
+            border-radius: 9px;
+            background: #a6cbb9;
+            color: #101916;
+            padding: 13px;
             font-size: 14px;
+            font-weight: 600;
+            margin-top: 14px;
+            cursor: pointer;
+        }
+
+        .primary:hover {
+            background: #c3ded0;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        button:focus-visible {
+            outline: 2px solid #e1eee7;
+            outline-offset: 3px;
+        }
+
+        .assessment {
+            margin-top: 18px;
+            padding: 16px;
+            background: #192821;
+            border: 1px solid #35483f;
+            border-radius: 12px;
+        }
+
+        .score {
+            font-size: 37px;
+            font-weight: 700;
+            margin: 8px 0;
+            color: #9eb8aa;
+        }
+
+        .score small {
+            font-size: 14px;
+            font-weight: 400;
+        }
+
+        .meter {
+            width: 100%;
+            height: 7px;
+            border-radius: 20px;
+            background: #35483f;
+            overflow: hidden;
+        }
+
+        #scoreFill {
+            width: 0;
+            height: 100%;
+            background: #82b39d;
+            transition: width 0.5s ease;
+        }
+
+        #riskLabel {
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 12px;
+        }
+
+        .breakdown {
+            margin-top: 15px;
+            padding-top: 8px;
+            border-top: 1px solid #35483f;
+        }
+
+        .detail {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 12px 0;
+            font-size: 12px;
+        }
+
+        .detail span:first-child {
+            color: #9eb8aa;
+        }
+
+        .detail span:last-child {
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .insight {
+            background: #101916;
+            padding: 12px;
+            border-radius: 9px;
+            margin-top: 15px;
+        }
+
+        .insight strong {
+            color: #a6cbb9;
+            font-size: 13px;
+        }
+
+        .insight p {
+            margin-bottom: 0;
+            overflow-wrap: anywhere;
+        }
+
+        #result {
+            font-size: 12px;
+            color: #d4aa65;
+            overflow-wrap: anywhere;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 10px;
+            color: #9eb8aa;
+            margin-top: 18px;
         }
     </style>
 </head>
 
 <body>
 
-    <h1>CentsibleSpends</h1>
-    <p>Smarter spending. Brighter futures.</p>
+    <h1>CentsibleSpends.</h1>
 
-    <button id="testButton">
-        Test Java Connection
-    </button>
+    <div class="eyebrow">
+        LEARN · PREDICT · EVALUATE
+    </div>
 
-    <p id="result">Not connected yet.</p>
+    <div class="connection" id="connection">
+        <div class="dot"></div>
+        <span id="connectionStatus" role="status">
+            Checking connection...
+        </span>
+        <button id="testButton">Refresh</button>
+    </div>
+
+    <h2>Is your next purchase sensible?</h2>
+
+    <p>
+        Understand the financial impact of a purchase
+        before spending your money.
+    </p>
+
+    <form id="purchaseForm">
+
+        <label for="purchaseAmount">
+            Purchase amount
+        </label>
+
+        <div class="amount-field">
+            <span>RM</span>
+            <input
+                id="purchaseAmount"
+                type="text"
+                inputmode="decimal"
+                placeholder="200.00"
+                autocomplete="off"
+                required
+            >
+        </div>
+
+        <button class="primary" id="assessButton" type="submit">
+            Check affordability &rarr;
+        </button>
+
+    </form>
+
+    <p id="result" role="status"></p>
+
+    <section class="assessment" aria-label="Affordability assessment">
+
+        <div class="eyebrow">
+            AFFORDABILITY ASSESSMENT
+        </div>
+
+        <div class="score" id="scoreDisplay">
+            <span id="scoreValue">—</span>
+            <small>/ 100</small>
+        </div>
+
+        <div class="meter" id="scoreMeter"
+             role="meter"
+             aria-label="Affordability score"
+             aria-valuemin="0"
+             aria-valuemax="100">
+            <div id="scoreFill"></div>
+        </div>
+
+        <div id="riskLabel">
+            Awaiting assessment
+        </div>
+
+        <div class="breakdown">
+
+            <div class="detail">
+                <span>Funds after savings and essentials</span>
+                <span id="unreservedFunds">—</span>
+            </div>
+
+            <div class="detail">
+                <span>Protected savings</span>
+                <span id="protectedSavings">—</span>
+            </div>
+
+            <div class="detail">
+                <span>Predicted upcoming expenses</span>
+                <span id="predictedExpenses">—</span>
+            </div>
+
+            <div class="detail">
+                <span>Projected month-end balance</span>
+                <span id="projectedBalance">—</span>
+            </div>
+
+            <div class="detail">
+                <span>Spending pattern</span>
+                <span id="spendingPattern">—</span>
+            </div>
+
+            <div class="detail">
+                <span>Forecast confidence</span>
+                <span id="confidence">—</span>
+            </div>
+
+        </div>
+
+        <div class="insight">
+            <strong>✦ ILMU AI Insight</strong>
+            <p id="aiExplanation">
+                Personalised explanations will appear
+                when available.
+            </p>
+        </div>
+
+    </section>
+
+    <p class="footer">
+        Know before you spend.
+    </p>
 
     <script src="popup.js"></script>
 

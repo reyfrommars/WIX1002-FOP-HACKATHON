@@ -252,7 +252,7 @@ function extractCheckoutAmount() {
         /^(grand total|order total|total payment|amount due|total payable|total amount|payment total|amount payable|estimated total|total to pay|payable amount|jumlah bayaran|jumlah pembayaran|total pembayaran|total pesanan|total)\b\s*(?:\([^)]*\))?\s*:?\s*/i;
 
     const moneyPattern =
-        /^(?:(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|HKD|INR|US\s*\$|S\$|A\$|Rp|[$€£¥₹])\s*\d[\d.,]*|\d[\d.,]*\s*(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|€|£))$/i;
+        /^(?:(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|HKD|INR|US\s*\$|S\$|A\$|Rp|[$\u20ac\u00a3\u00a5\u20b9])\s*\d[\d.,]*|\d[\d.,]*\s*(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|\u20ac|\u00a3))$/i;
 
     function cleanText(text) {
 
@@ -264,7 +264,8 @@ function extractCheckoutAmount() {
 
     function addCandidate(text) {
 
-        text = cleanText(text);
+        // Some checkout totals display both the MYR code and the RM symbol.
+        text = cleanText(text).replace(/^MYR\s*(?=RM\s*\d)/i, "");
 
         if (moneyPattern.test(text)) {
             candidates.add(text);
@@ -384,12 +385,82 @@ let overlayHost = null;
 let overlayRoot = null;
 let dismissedPage = null;
 let overlayPage = "";
+let revision = 0;
+let timer;
+function resetAssessment() {
+    revision++;
+    clearTimeout(timer);
+    if (!overlayRoot) return;
+    overlayRoot.getElementById("assessButton").disabled = false;
+    overlayRoot.getElementById("result").textContent = "";
+    overlayRoot.getElementById("details").replaceChildren();
+}
+
+function renderAssessment(data, root) {
+    const status = root.getElementById("result");
+    const details = root.getElementById("details");
+    function number(value) {
+        if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : null;
+    }
+    function money(value) {
+        const n = number(value);
+        if (n === null) return null;
+        if (!/^[A-Z]{3}$/i.test(data.currency || "")) return String(n) + " (currency unavailable)";
+        return new Intl.NumberFormat(undefined, {style: "currency", currency: data.currency,
+            currencyDisplay: "code"}).format(n);
+    }
+    if (String(data.status).trim().toLowerCase() === "pending") {
+        const amount = money(data.amount);
+        status.textContent = (amount ? "Checkout amount verified · " + amount + ". " : "") +
+            "Financial analysis pending.";
+        return;
+    }
+    const score = number(data.affordabilityScore);
+    if (score === null || score < 0 || score > 100) {
+        status.textContent = "Assessment unavailable. Please try again.";
+        return;
+    }
+    status.textContent = "Affordability score · " + score + " / 100";
+    function add(parent, tag, value) {
+        const el = document.createElement(tag);
+        if (value != null) el.textContent = value;
+        parent.appendChild(el);
+        return el;
+    }
+    const gauge = add(details, "meter");
+    gauge.max = 100;
+    gauge.value = score;
+    gauge.setAttribute("aria-label", "Affordability score out of 100");
+    const rows = add(details, "dl");
+    function row(label, value) {
+        add(rows, "dt", label);
+        add(rows, "dd", value ?? "Unavailable");
+    }
+    function label(value) {
+        return typeof value === "string" && value.trim() ? value.trim() : null;
+    }
+    row("Risk level", label(data.riskLevel));
+    if (data.amount != null) row("Purchase amount", money(data.amount));
+    row("Unreserved funds", money(data.unreservedFunds));
+    row("Predicted expenses", money(data.predictedExpenses));
+    if (data.protectedSavings != null) row("Protected savings", money(data.protectedSavings));
+    row("Projected balance", money(data.projectedBalance));
+    row("Spending pattern", label(data.spendingPattern));
+    row("Confidence", label(data.confidence));
+    add(details, "strong", "ILMU explanation");
+    add(details, "p", label(data.aiExplanation) ?? "No explanation provided.");
+}
+
 let previousAmounts = "";
 
 function showCheckoutOverlay(amounts) {
 
-    const page = window.location.pathname;
+    const page = window.location.href;
 
+    if (overlayHost && !overlayHost.isConnected) removeCheckoutOverlay();
+    if (dismissedPage !== page) dismissedPage = null;
     if (dismissedPage === page) {
         return;
     }
@@ -437,7 +508,9 @@ function showCheckoutOverlay(amounts) {
                     background: #192821;
                     border: 1px solid #568b76;
                     border-radius: 18px;
-                    padding: 24px;
+                    padding: 16px;
+                    max-height: calc(100dvh - 48px);
+                    overflow: auto;
                     box-shadow: 0 12px 45px rgba(0,0,0,0.35);
                 }
 
@@ -541,9 +614,17 @@ function showCheckoutOverlay(amounts) {
                     }
                 }
 
+                meter { width:100%; height:16px; accent-color:#a6cbb9; }
+                dl { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; padding:12px 0; border-block:1px solid #456053; }
+                dd { margin:0; text-align:right; font-weight:600; }
+                #details { font-size:13px; overflow-wrap:anywhere; }
+                #result { font-weight:600; }
+                button:focus-visible { outline:2px solid white; outline-offset:2px; }
+                button:disabled { opacity:.7; cursor:wait; }
+                @media(max-width:480px) { :host { right:8px; bottom:8px; max-width:calc(100vw - 16px); } }
             </style>
 
-            <div class="panel">
+            <section class="panel" aria-label="Checkout affordability">
 
                 <div class="header">
                     <div class="brand">CentsibleSpends.</div>
@@ -579,7 +660,7 @@ function showCheckoutOverlay(amounts) {
 
                 <input
                     type="text"
-                    id="checkoutAmount"
+                    id="checkoutAmount" aria-describedby="amountNote"
                     placeholder="e.g. RM 194.00"
                 >
 
@@ -591,11 +672,12 @@ function showCheckoutOverlay(amounts) {
 
                 <p id="result" role="status"></p>
 
+                <div id="details"></div>
                 <p class="footer">
                     Your money. Your decisions.
                 </p>
 
-            </div>
+            </section>
         `;
 
         document.body.appendChild(overlayHost);
@@ -605,7 +687,7 @@ function showCheckoutOverlay(amounts) {
         overlayRoot.getElementById("closeOverlay")
             .addEventListener("click", function() {
 
-                dismissedPage = window.location.pathname;
+                dismissedPage = window.location.href;
 
                 removeCheckoutOverlay();
 
@@ -619,103 +701,62 @@ function showCheckoutOverlay(amounts) {
                 overlayRoot.getElementById("checkoutAmount")
                     .value = this.value;
 
-                overlayRoot.getElementById("result")
-                    .textContent = "";
+                resetAssessment();
 
             });
 
         overlayRoot.getElementById("checkoutAmount")
             .addEventListener("input", function() {
 
-                overlayRoot.getElementById("result")
-                    .textContent = "";
+                resetAssessment();
 
             });
 
-        // Confirm the amount
-        // Java integration will be added later
-
-        overlayRoot.getElementById("assessButton")
-            .addEventListener("click", function() {
-
-                const amount = overlayRoot
-                    .getElementById("checkoutAmount")
-                    .value.trim();
-
-                const result = overlayRoot
-                    .getElementById("result");
-
-                if (amount === "") {
-
-                    result.textContent =
-                        "Please enter your final checkout total.";
-
-                    return;
-
-                }
-
-                result.textContent = "Assessing your purchase...";
-
-chrome.runtime.sendMessage(
-    {
-        type: "ASSESS_PURCHASE",
-        amount: amount
-    },
-
-    function(response) {
-
-        if (chrome.runtime.lastError) {
-
-            result.textContent =
-                "Extension connection failed.";
-
-            return;
-
-        }
-
-        if (!response || !response.success) {
-
-            result.textContent =
-                response?.message ||
-                "Assessment unavailable.";
-
-            return;
-
-        }
-
-        // Ignore the response if the user has changed the amount
-
-        if (!overlayRoot ||
-            overlayRoot.getElementById("checkoutAmount")
-                .value.trim() !== amount) {
-
-            return;
-
-        }
-
-        const data = response.data;
-
-        if (data.affordabilityScore !== undefined) {
-
-            result.textContent =
-                "Affordability score: " + data.affordabilityScore +
-                "/100 (" + data.riskLevel + " risk). " +
-                "Projected balance after this purchase: RM" +
-                Number(data.projectedBalance).toFixed(2) + ".";
-
-        } else {
-
-            result.textContent =
-                "Java verified your checkout amount: RM" +
-                Number(data.amount).toFixed(2) +
-                ". " + (data.message || "Financial analysis pending.");
-
-        }
-
-    }
-);
-
-            });
+        overlayRoot.getElementById("assessButton").addEventListener("click", () => {
+            const root = overlayRoot;
+            const button = root.getElementById("assessButton");
+            if (button.disabled) return;
+            resetAssessment();
+            const amount = root.getElementById("checkoutAmount").value.trim();
+            const result = root.getElementById("result");
+            if (!amount) {
+                result.textContent = "Please enter your final checkout total.";
+                return;
+            }
+            const request = revision;
+            const url = location.href;
+            button.disabled = true;
+            result.textContent = "Assessing your purchase…";
+            function finish(render) {
+                if (request !== revision || root !== overlayRoot || !overlayHost?.isConnected ||
+                    location.href !== url) return;
+                resetAssessment();
+                if (root.getElementById("checkoutAmount").value.trim() === amount) render();
+            }
+            timer = setTimeout(() => finish(() => {
+                result.textContent = "Assessment timed out. Please try again.";
+            }), 30000);
+            try {
+                chrome.runtime.sendMessage({ type: "ASSESS_PURCHASE", amount }, response => {
+                    const error = chrome.runtime.lastError;
+                    finish(() => {
+                        if (error) result.textContent = "Extension connection failed. Please try again.";
+                        else if (!response?.success || !response.data) {
+                            result.textContent = typeof response?.message === "string" && response.message ||
+                                "Assessment unavailable. Please try again.";
+                        } else if (response.data.affordabilityScore !== undefined) {
+                            renderAssessment(response.data, root);
+                        } else {
+                            result.textContent = "Java verified your checkout amount: RM" +
+                                Number(response.data.amount).toFixed(2) + ". " +
+                                (response.data.message || "Financial analysis pending.");
+                        }
+                    });
+                });
+            } catch {
+                finish(() => { result.textContent = "Extension unavailable. Reload the page to retry."; });
+            }
+        });
 
     }
 
@@ -741,8 +782,7 @@ chrome.runtime.sendMessage(
     const candidateSelect =
         overlayRoot.getElementById("candidateSelect");
 
-    overlayRoot.getElementById("result")
-        .textContent = "";
+    resetAssessment();
 
     candidateSelect.replaceChildren();
 
@@ -801,6 +841,7 @@ chrome.runtime.sendMessage(
 // Remove the overlay
 
 function removeCheckoutOverlay() {
+    resetAssessment();
 
     if (overlayHost) {
 
@@ -822,4 +863,9 @@ detectCheckout();
 // Recheck because modern shopping websites
 // can update their pages without refreshing
 
+window.addEventListener("popstate", detectCheckout);
+window.addEventListener("hashchange", detectCheckout);
+window.addEventListener("pagehide", removeCheckoutOverlay);
+window.addEventListener("pageshow", detectCheckout);
+window.navigation?.addEventListener("currententrychange", () => detectCheckout());
 setInterval(detectCheckout, 3000);
