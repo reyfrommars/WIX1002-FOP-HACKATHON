@@ -122,14 +122,14 @@ A purchase assessment is a what-if operation. It does not create a transaction o
 </tr>
 <tr>
 <td valign="top"><b>🧠 Adaptive spending intelligence</b><br><br>Recognise spending patterns, estimate future expenses and surface proactive warnings.</td>
-<td valign="top"><b>🛒 Chrome checkout assistant</b><br><br>Detect candidate totals on supported checkout pages, confirm the final price and assess affordability before payment.</td>
+<td valign="top"><b>🛒 Chrome checkout assistant</b><br><br>Detect candidate totals on supported checkout pages or capture a visible checkout with ILMU Vision when a price is inside an image. Confirm the final price before assessment.</td>
 </tr>
 <tr>
 <td valign="top"><b>🌍 Automatic currency conversion</b><br><br>Retrieve dated Frankfurter reference rates and convert supported foreign prices into MYR in Java.</td>
 <td valign="top"><b>✦ ILMU Vision smart setup</b><br><br>Scan a financial screenshot, review extracted fields and use a confirmed MYR balance to assist onboarding.</td>
 </tr>
 <tr>
-<td valign="top"><b>📷 AI checkout scanner</b><br><br>Extract a visible final payable amount and currency, then review and assess the purchase.</td>
+<td valign="top"><b>📷 AI checkout scanner</b><br><br>Extract a visible final payable amount and currency from a website upload or a user-initiated browser capture, then review and assess the purchase.</td>
 <td valign="top"><b>📁 Local records and monthly reports</b><br><br>Restore financial records on restart; generate, preview and download monthly TXT reports.</td>
 </tr>
 </table>
@@ -146,7 +146,17 @@ Reference rates may differ from the rates and fees charged by payment providers.
 
 ILMU Vision accepts PNG and JPEG screenshots up to 4 MB. The financial scanner extracts a visible balance and money-in/out totals for review; it does not automatically interpret these totals as monthly income or unpaid essential expenses. Only a confirmed MYR balance can prefill the financial setup.
 
-The checkout scanner extracts the final payable amount and currency. Java checks consistency between transcribed and normalized prices to reduce decimal-point errors. **Always compare the extraction with the original screenshot before confirming.** AI may misread both fields consistently. Unknown values remain blank rather than being guessed. The website requests consent before sending screenshots to ILMU.
+The checkout scanner extracts the final payable amount and currency. Java checks consistency between transcribed and normalized prices to reduce decimal-point errors. **Always compare the extraction with the original screenshot before confirming.** AI may misread both fields consistently. Unknown values remain blank rather than being guessed. Both the website and extension require consent before sending screenshots to ILMU.
+
+### Two ways to read checkout prices
+
+| Normal checkout detection | AI-assisted visual scanning |
+| :--- | :--- |
+| Reads visible HTML and text on recognised checkout layouts | Reads a user-captured image of the visible tab, including prices rendered as pictures |
+| Works without ILMU Vision | Requires a configured ILMU key and connection |
+| Confirm the detected total | Preview the screenshot, consent, and confirm the extracted total and currency |
+
+If the price is inside a picture or the normal detector cannot find it, open the CentsibleSpends toolbar popup and select **Scan checkout with ILMU**. Capture the visible checkout, review the preview, and approve the scan. Correct the amount/currency if needed, choose **Confirm & use amount**, then click **Check affordability**. Java handles currency conversion and scoring as usual. No automatic background screenshots are taken.
 
 ---
 
@@ -240,7 +250,8 @@ Keep the server running. Press Ctrl+C to stop it. Recompile after Java changes a
 2. Choose **Load unpacked** and select the repository's `extension` folder.
 3. Pin CentsibleSpends and check its connection to the Java backend.
 4. Visit a supported checkout or use the manual assessment popup. Confirm the detected total and currency before assessment.
-5. Reload the extension and refresh checkout tabs after extension changes.
+5. For a price displayed inside an image, scroll to the final total, close any overlapping checkout overlay, click the toolbar icon and expand **Scan checkout with ILMU**. Capture the visible checkout, preview it and approve sending it to ILMU. Review/correct the total and currency, confirm, then assess.
+6. Reload the extension and refresh checkout tabs after extension changes.
 
 The local Java backend must be running. No public hosting or Chrome Web Store publication is required.
 
@@ -276,7 +287,7 @@ java -cp build VisionApiTest
 
 During development, the transaction suite reported **26 passed, 0 failed** and the adaptive scenario produced the results shown above. A live Frankfurter test successfully converted USD50 into MYR. Offline Vision parser tests do not guarantee correct extraction from every screenshot.
 
-For a GUI demonstration, record fictional income and expenses, manage savings goals, restart and resume the saved profile, generate a monthly report, assess local and foreign prices, try the checkout overlay and scan a fictional screenshot.
+For a GUI demonstration, record fictional income and expenses, manage savings goals, restart and resume the saved profile, generate a monthly report, assess local and foreign prices, try the checkout overlay and scan a fictional screenshot both via the website and via the Chrome toolbar popup.
 
 </details>
 
@@ -322,9 +333,9 @@ WIX1002-FOP-HACKATHON/
 
 - Financial records are stored locally in plain text. This is a single-user student prototype, not a production banking service.
 - ILMU receives relevant financial context and screenshots submitted for scanning. Redact names, account numbers and other sensitive details first.
-- Website uploads and raw Vision replies are not retained in the local log. Text AI explanations can be logged locally. Never commit private logs, API keys, real financial records or screenshots.
+- Website uploads, extension captures and raw Vision replies are not retained in the application's local log. The extension keeps its preview in memory until discarded or the popup closes. The extension uses Chrome’s activeTab permission rather than automatically capturing pages. Text AI explanations can be logged locally. Never commit private logs, API keys, real financial records or screenshots.
 - Forecast accuracy depends on complete and accurate records. AI explanations and extraction may be wrong.
-- Automatic checkout detection is heuristic; not every layout is supported. Manual entry and screenshot scanning are alternatives.
+- Automatic checkout detection is heuristic; not every layout is supported. Manual entry, website upload and user-initiated visible-tab scanning are alternatives. The scanner cannot see prices outside the visible screenshot; scroll to the final total first.
 - Foreign purchases are supported, but the financial ledger itself remains in MYR.
 - The application does not access bank accounts directly, execute payments or provide professional financial advice.
 
