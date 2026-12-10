@@ -4,14 +4,13 @@
 
 ### Your balance tells you what you have. Your habits reveal what you might need.
 
-A student-focused financial assistant designed to learn how you spend,<br>
-predict what comes next, and help you decide whether a purchase makes sense.
+**A student-focused financial assistant that learns spending habits, anticipates financial pressure and evaluates purchases before payment.**
 
-`JAVA` &nbsp; `ILMU AI` &nbsp; `CHROME EXTENSION` &nbsp; `HACKATHON PROTOTYPE`
+![Java](https://img.shields.io/badge/Java-25-244d40?style=flat-square) ![ILMU](https://img.shields.io/badge/ILMU-AI%20%2B%20Vision-244d40?style=flat-square) ![Chrome](https://img.shields.io/badge/Chrome-Manifest%20V3-244d40?style=flat-square) ![FX](https://img.shields.io/badge/FX-12%20currencies-244d40?style=flat-square)
 
-[The difference](#what-makes-us-different) · [See it in action](#adaptive-spending-intelligence) · [Features](#core-features) · [Get started](#getting-started) · [Team](#team)
+[The difference](#what-makes-us-different) · [Adaptive intelligence](#adaptive-spending-intelligence) · [Features](#core-features) · [Get started](#getting-started) · [Team](#team)
 
-<sub>Universiti Malaya · WIX1002 Fundamentals of Programming Hackathon · 2026/2027 · Track 08</sub>
+<sub>Universiti Malaya · WIX1002 Fundamentals of Programming Hackathon · 2026/2027 · Track 08 — Fintech &amp; Personal Finance</sub>
 
 </div>
 
@@ -19,41 +18,25 @@ predict what comes next, and help you decide whether a purchase makes sense.
 
 ## What makes us different
 
-**A spending tracker tells you where your money went. CentsibleSpends is designed to help you anticipate where it may go next.**
-
-Instead of treating every student as having the same financial routine, it uses an evolving spending profile to guide forecasts, warnings and purchase decisions.
+**A spending tracker tells you where your money went. CentsibleSpends helps you anticipate where it may go next.**
 
 <table>
 <tr>
-<td width="33%" valign="top" align="center">
-<h3>🧠 LEARN</h3>
-<b>Your habits, not just totals.</b>
-<p>Recognise when and how you spend from your own financial records.</p>
-</td>
-<td width="33%" valign="top" align="center">
-<h3>📈 PREDICT</h3>
-<b>Warnings before shortfalls.</b>
-<p>Estimate what you may still need to spend, even when you aren't shopping.</p>
-</td>
-<td width="33%" valign="top" align="center">
-<h3>🛒 EVALUATE</h3>
-<b>Affordability beyond price.</b>
-<p>Assess a specific purchase against your future expenses and goals.</p>
-</td>
+<td width="33%" valign="top" align="center"><h3>🧠 LEARN</h3><b>Your habits, not just totals.</b><p>Build an evolving spending profile from dated expense records.</p></td>
+<td width="33%" valign="top" align="center"><h3>📈 PREDICT</h3><b>Warnings before shortfalls.</b><p>Forecast remaining optional expenses and protect essential commitments.</p></td>
+<td width="33%" valign="top" align="center"><h3>🛒 EVALUATE</h3><b>Affordability beyond price.</b><p>Get a personalised score before buying, even at an online checkout.</p></td>
 </tr>
 </table>
 
-| A tracking-only workflow | The CentsibleSpends approach |
+| A tracking-only workflow | CentsibleSpends |
 | :--- | :--- |
-| Categorises what you've spent | **Builds an individual behavioural profile** |
-| Shows what remains today | **Forecasts what may remain at month-end** |
-| Reviews past spending | **Highlights potential risks ahead of time** |
-| Checks whether you can pay | **Assesses whether the purchase fits your financial outlook** |
+| Records spending after payment | Evaluates a proposed purchase before payment |
+| Shows the balance today | Forecasts a month-end financial position |
+| Uses a fixed budget alone | Adapts predictions to the student's spending pattern |
+| Tracks savings separately | Protects multiple savings goals when scoring purchases |
+| Requires manual price entry | Detects checkout totals or extracts them from screenshots |
 
-<sub>Comparison of design approaches, not a claim that other finance products lack these capabilities.</sub>
-
-> [!NOTE]
-> **Hackathon prototype.** The website, checkout overlay and Java server are connected. Adaptive forecasting, warnings, scoring, data persistence and ILMU API integration are under development. The following examples illustrate the intended experience.
+<sub>Comparison of design approaches, not a claim that all other financial applications lack these capabilities.</sub>
 
 ---
 
@@ -61,48 +44,38 @@ Instead of treating every student as having the same financial routine, it uses 
 
 ### 01 · Learn — A profile that grows with you
 
-Some students spend most of their money early in the month. Others spend more towards the end. CentsibleSpends aims to recognise those patterns rather than rely on a fixed monthly budget alone.
+CentsibleSpends starts with a questionnaire and refines the student's profile using dated optional spending records from completed months. Four behavioural subclasses represent early-month, mid-month, late-month and consistent spending. More recent months receive greater weight.
 
 <div align="center">
-
-<img src="assets/readme/spending-patterns.png" alt="December example: Student A starts with RM1,600 and spends RM800; Student B starts with RM1,050 and spends RM250. Both have RM800 on 16 December. Forecast expenses are RM200 and RM750. After RM200 headphones, projected month-end balances are RM400 and minus RM150." width="100%">
-
+<img src="assets/readme/spending-patterns.png" alt="Illustrative comparison of different spending patterns and projected balances." width="100%">
 </div>
 
-<div align="center">
+<sub>Concept illustration; the graphic uses different fictional figures from the Java test below.</sub>
 
-**Same balance. Same purchase. Different financial realities.**
+### Same funds. Same purchase. Different outcomes.
 
-</div>
+Actual results from `FarihinScenarioTest` using its fixed simulation date:
 
-On 16 December, both students have RM800. Based on previously learned habits, Student A is forecast to need RM200 for the rest of the month, while Student B may need RM750. The same RM200 purchase leaves A with a projected **RM400 surplus** and B with a **RM150 shortfall**.
-
-<details>
-<summary><b>View the complete December calculation</b></summary>
-
-| December timeline | Student A | Student B |
+| | Early-month spender | Late-month spender |
 | :--- | ---: | ---: |
-| Opening funds — 1 Dec | RM1,600 | RM1,050 |
-| Recorded expenses — 1–15 Dec | −RM800 | −RM250 |
-| **Balance — 16 Dec** | **RM800** | **RM800** |
-| Predicted expenses — 16–31 Dec | −RM200 | −RM750 |
-| Projected balance without purchase | RM600 | RM50 |
-| Additional headphones purchase | −RM200 | −RM200 |
-| **Projected balance — 31 Dec** | **RM400** | **−RM150** |
+| Funds after savings and essentials | RM600.00 | RM600.00 |
+| Proposed purchase | RM200.00 | RM200.00 |
+| Predicted remaining optional expenses | RM216.00 | RM456.00 |
+| Projected balance after purchase | RM184.00 | −RM56.00 |
+| **Affordability score** | **90/100** | **23/100** |
+| **Risk** | **🟢 LOW** | **🔴 HIGH** |
 
-</details>
-
-<sub>Fictional example. No additional income or separately reserved funds. First-half spending is already reflected in the current balance; the forecast excludes the proposed purchase.</sub>
+Both profiles have LOW prediction confidence because they initially use questionnaire estimates. A separate scenario with three months of historical records identifies a late-month pattern, forecasts RM340 of remaining expenses and produces a score of 43/100 (MEDIUM risk) with HIGH confidence.
 
 <details>
-<summary><b>How the adaptive learning works</b></summary>
+<summary><b>How adaptive learning works</b></summary>
 
-- **Initial profile:** onboarding and a questionnaire establish estimated spending habits before enough history is available.
-- **Learn from real records:** dated expenses reveal spending timing, categories and patterns across months.
-- **Refine the forecast:** the proposed weighted-average approach prioritises recent, sufficiently complete records.
-- **Close the feedback loop:** compare past predictions with actual expenses and incorporate confirmed records into future estimates.
+- The questionnaire establishes a starting pattern and optional expense estimate.
+- Dated records are grouped into days 1–10, 11–20 and 21–end of the month.
+- Completed months are weighted towards more recent records. Historical patterns can override the initial questionnaire.
+- Confidence reflects available historical months; incomplete records can reduce accuracy.
 
-Missing records do not mean zero spending. Monthly totals alone cannot reveal spending timing. The illustration follows one month, but learning can use multiple months. Java updates its financial estimates; the ILMU language model is not retrained.
+Java adapts its financial forecasting model; the ILMU language model is not retrained.
 
 </details>
 
@@ -112,427 +85,261 @@ Missing records do not mean zero spending. Monthly totals alone cannot reveal sp
 
 ### 02 · Predict — Be warned while there's still time to act
 
-Your financial outlook shouldn't depend on whether you're shopping. The planned dashboard uses your profile, commitments and savings to flag potential problems before money runs short.
+The dashboard displays current funds, protected savings, unpaid essentials, predicted optional expenses, estimated spending budget, projected month-end balance and warnings. ILMU explains the outlook when available.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<b>📊 Spending behaviour</b><br><br>
-“Your records suggest you spend more towards the end of the month.”
-</td>
-<td width="50%" valign="top">
-<b>⚠️ Early financial warning</b><br><br>
-“You may have only RM50 left at month-end before any additional purchases.”
-</td>
-</tr>
-<tr>
-<td valign="top">
-<b>🎯 Savings protection</b><br><br>
-“Your reserved savings are excluded from your discretionary budget.”
-</td>
-<td valign="top">
-<b>🔄 Changing outlook</b><br><br>
-“Your recent expenses suggest higher spending over the coming weeks.”
-</td>
-</tr>
-</table>
+| Java calculation | Purpose |
+| :--- | :--- |
+| Current funds − protected savings − remaining essentials | Unreserved funds |
+| Unreserved funds − predicted optional expenses | Projected month-end position without a purchase |
+| Unreserved funds − predicted optional expenses − purchase price | Projected position after a purchase |
 
-<sub>Illustrative planned dashboard insights, not live application outputs or guaranteed forecasts.</sub>
-
----
-
-## Predictive purchase scoring
+Protected savings are not discretionary money. Essential payments counted towards the current balance also reduce the outstanding essential commitment, avoiding a second deduction for that payment.
 
 ### 03 · Evaluate — You can buy it. But can you afford it?
 
-The same financial intelligence becomes a **personalised 0–100 affordability score** when a student considers buying something. Enter a price manually on the website or use the Chrome extension at a supported online checkout — before payment.
+Assess a purchase through the website, Chrome extension popup, checkout overlay or screenshot. Java produces a personalised **0–100 affordability score**, projected balance and risk classification.
 
-<div align="center">
+| Score | Risk |
+| :--- | :--- |
+| 70–100 | 🟢 LOW |
+| 40–69 | 🟡 MEDIUM |
+| 0–39 | 🔴 HIGH |
 
-<img src="assets/readme/checkout-score.png" alt="Separate illustrative checkout concept: RM199 headphones, RM250 available budget, RM51 remaining, RM300 protected savings, preliminary score 20 out of 100." width="100%">
-
-</div>
-
-The assessment considers available funds, protected savings, unpaid commitments, forecast expenses (without double-counting) and the proposed price.
+A negative projected balance is always HIGH risk. The score is a prototype decision aid, not a credit score or guarantee.
 
 > **Java calculates. ILMU explains. The student decides.**
 
-ILMU is intended to explain the Java assessment in everyday language, not invent the score. If AI is unavailable, the Java assessment is designed to remain useful. Only a confirmed purchase becomes an expense record.
-
-<sub>The graphic is a separate fictional budget-only concept; its 20/100 score is not the final predictive formula or a score for either student above.</sub>
+A purchase assessment is a what-if operation. It does not create a transaction or execute payment. Record an actual expense separately.
 
 ---
 
 ## Core features
 
-One financial system, with different ways to use it.
-
 <table>
 <tr>
-<td width="50%" valign="top">
-<b>💻 Personal finance dashboard</b><br>
-Manage income, dated expenses, balances, categories and financial insights in one place.
-</td>
-<td width="50%" valign="top">
-<b>🎯 Multiple savings goals</b><br>
-Set individual targets, track progress and protect funds already reserved for goals.
-</td>
+<td width="50%" valign="top"><b>💻 Financial management dashboard</b><br><br>Record income and expenses, view and delete transactions, restore saved profiles and monitor current balances.</td>
+<td width="50%" valign="top"><b>🎯 Multiple savings goals</b><br><br>Add, edit and remove goals, monitor progress and reserve saved funds before scoring purchases.</td>
 </tr>
 <tr>
-<td valign="top">
-<b>🧾 Smart onboarding</b><br>
-Establish the initial financial profile and spending habits through guided setup.
-</td>
-<td valign="top">
-<b>🛍️ Browser purchase assistant</b><br>
-Detect supported checkouts and bring personal financial context to shopping.
-</td>
+<td valign="top"><b>🧠 Adaptive spending intelligence</b><br><br>Recognise spending patterns, estimate future expenses and surface proactive warnings.</td>
+<td valign="top"><b>🛒 Chrome checkout assistant</b><br><br>Detect candidate totals on supported checkout pages, confirm the final price and assess affordability before payment.</td>
 </tr>
 <tr>
-<td valign="top">
-<b>✨ ILMU-powered explanations</b><br>
-Make financial predictions and assessments easier to understand.
-</td>
-<td valign="top">
-<b>📁 Local records &amp; reports</b><br>
-Retain financial history across sessions and generate spending summaries.
-</td>
+<td valign="top"><b>🌍 Automatic currency conversion</b><br><br>Retrieve dated Frankfurter reference rates and convert supported foreign prices into MYR in Java.</td>
+<td valign="top"><b>✦ ILMU Vision smart setup</b><br><br>Scan a financial screenshot, review extracted fields and use a confirmed MYR balance to assist onboarding.</td>
+</tr>
+<tr>
+<td valign="top"><b>📷 AI checkout scanner</b><br><br>Extract a visible final payable amount and currency, then review and assess the purchase.</td>
+<td valign="top"><b>📁 Local records and monthly reports</b><br><br>Restore financial records on restart; generate, preview and download monthly TXT reports.</td>
 </tr>
 </table>
 
-<sub>Intended feature set. See the development roadmap for implementation status. A Scanner-based console will share the same Java engine.</sub>
+### International checkout, one consistent financial ledger
+
+**MYR · USD · SGD · EUR · GBP · AUD · CAD · IDR · CNY · JPY · HKD · INR**
+
+All ledger balances, savings goals and budgets remain in MYR. Foreign purchase prices are automatically converted with the latest available [Frankfurter](https://frankfurter.dev/) reference rate. The assessment includes original price, converted amount and rate date. Rates are cached, with a bounded cached fallback where available. No additional FX API key is required.
+
+Reference rates may differ from the rates and fees charged by payment providers. The application does not invent rates when a valid rate is unavailable.
+
+### Screenshot-assisted financial decisions
+
+ILMU Vision accepts PNG and JPEG screenshots up to 4 MB. The financial scanner extracts a visible balance and money-in/out totals for review; it does not automatically interpret these totals as monthly income or unpaid essential expenses. Only a confirmed MYR balance can prefill the financial setup.
+
+The checkout scanner extracts the final payable amount and currency. Java checks consistency between transcribed and normalized prices to reduce decimal-point errors. **Always compare the extraction with the original screenshot before confirming.** AI may misread both fields consistently. Unknown values remain blank rather than being guessed. The website requests consent before sending screenshots to ILMU.
+
+---
 
 ## How it works
 
-<div align="center">
-
-**Record → Learn → Predict → Warn or Evaluate → Record again**
-
-</div>
-
-The website, extension and planned console interface share a Java financial engine. Financial warnings operate independently of shopping; purchase evaluation uses the same forecasts when needed.
-
-<details>
-<summary><b>Explore the system workflow</b></summary>
-
 ```mermaid
 flowchart TD
-    A[Financial onboarding] --> B[Initial spending profile]
-    A --> C[Funds, commitments and savings]
-    D[Record income or confirmed expense] --> C
-    D -->|Dated expense history| B
-    B --> E[Learn and forecast remaining expenses]
-    C --> F[Project month-end balance]
-    E --> F
-    F --> G[Dashboard outlook and proactive warnings]
-    G -->|Continue tracking| D
-    H[Manual price or Chrome checkout] --> I[Optional Java affordability check]
-    F --> I
-    I --> J[Score and financial warning]
-    J --> K[ILMU explanation when available]
-    J --> L[Student decision]
-    K --> L
-    L -->|Confirmed purchase only| D
-    style B fill:#244d40,stroke:#82b39d,color:#ffffff
-    style E fill:#244d40,stroke:#82b39d,color:#ffffff
-    style I fill:#244d40,stroke:#82b39d,color:#ffffff
-    style G fill:#594825,stroke:#d4aa65,color:#ffffff
+    A[Financial setup] --> B[Java financial ledger]
+    D[Record income or expense] --> B
+    B --> C[Protected savings and essentials]
+    B --> E[Behaviour analysis]
+    E --> F[Remaining expense forecast]
+    C --> G[Dashboard and warnings]
+    F --> G
+    H[Website or Chrome checkout] --> I[Confirm purchase price]
+    V[ILMU Vision screenshot] --> I
+    I --> X[Java currency conversion if needed]
+    X --> J[Affordability calculator]
+    F --> J
+    C --> J
+    J --> K[Score and projected balance]
+    K --> L[ILMU explanation]
+    K --> M[Student decision]
+    L --> M
+    M -->|Record actual purchase separately| D
+    B --> N[Local TXT files and monthly reports]
 ```
 
-All core financial calculations, business rules, data management and AI communication are designed to stay in Java. The website and extension handle user interaction. Only confirmed purchases enter the financial ledger.
+### Built with Java fundamentals
 
-</details>
+| WIX1002 requirement | Implementation |
+| :--- | :--- |
+| Java backend | `CentsibleApp`, `FinanceManager`, `IntelligenceService`, `WebServer` |
+| Arrays and counters | `Transaction[]`, savings goal arrays and spending-record arrays |
+| Inheritance and polymorphism | Abstract `Transaction` with `Income` and `Expense`; abstract `BehaviourProfile` with four subclasses |
+| Custom exception | `InvalidTransactionException` validates transactions and saved records; invalid inputs return readable errors |
+| File I/O | `FileManager` persists profiles, goals and transactions; `ReportGenerator` creates monthly TXT reports |
+| Connected GUI | HTML/CSS/JavaScript website and Manifest V3 extension via Java HTTP endpoints |
+| AI integration | `AIHelper` communicates with ILMU for explanations and Vision extraction |
+| Additional API | `CurrencyConverter` retrieves Frankfurter rates and converts foreign prices in Java |
 
-<details>
-<summary><b>Technology and sustainability</b></summary>
+The Scanner console shares the same Java financial engine. Browser interfaces collect inputs and display results; the central financial logic remains in Java.
 
-| Component | Technology |
-| --- | --- |
-| Financial logic and forecasting | Java 25 |
-| Backend | Java HTTP Server |
-| Website | HTML, CSS, JavaScript |
-| Extension | Chrome Manifest V3 |
-| AI explanations | ILMU API via AIHelper |
-| Data and reports | Local text files |
-| Collaboration | Git & GitHub |
-
-The planned Java backend uses an abstract `Transaction` parent class with `Income` and `Expense` subclasses. Both override `getBalanceImpact()` so the financial engine can process transactions polymorphically through a plain `Transaction[]` array with a separate counter. Custom exception handling will validate financial records and handle invalid inputs safely.
-
-**SDG 4 — Quality Education:** develop financial literacy by helping students understand spending habits and the consequences of everyday decisions.  
-**SDG 12 — Responsible Consumption and Production:** encourage more deliberate consumption by showing the possible financial impact of purchases before payment.
-
-</details>
+**SDG 4 — Quality Education:** supports student financial literacy.  
+**SDG 12 — Responsible Consumption and Production:** encourages more deliberate purchasing decisions.
 
 ---
 
 ## Getting started
 
-**Requirements:** Java JDK 25 · Git · VS Code with Extension Pack for Java · Google Chrome.
+**Requirements:** Java JDK 25 (development environment), Git and Google Chrome. VS Code with the Java Extension Pack is recommended.
 
-<details>
-<summary><b>First-time setup and branch configuration</b></summary>
+### 1. Clone and compile
 
-### 1. Install the tools
-
-Java JDK 25, Git, Visual Studio Code (with Extension Pack for Java), and Google Chrome. Check your installation in PowerShell:
-
-```powershell
-java -version
-javac -version
-git --version
-```
-
-### 2. Clone the repository
-
-Skip this if you've already cloned the project. Make sure your GitHub account has access to the private repository.
+Open PowerShell in a suitable folder:
 
 ```powershell
 git clone https://github.com/reyfrommars/WIX1002-FOP-HACKATHON.git
 cd WIX1002-FOP-HACKATHON
-code .
+java -version
+javac -version
+New-Item -ItemType Directory -Force build
+javac -d build (Get-ChildItem src -Filter *.java | ForEach-Object { $_.FullName })
 ```
 
-### 3. Switch to your branch
+The repository is private; authorised GitHub access is required. If you already cloned it, update your local checkout instead.
+
+### 2. Configure ILMU (optional for core Java functionality)
 
 ```powershell
-git fetch --prune origin
-git branch -a
+if (-not (Test-Path config.txt)) { Copy-Item config.example.txt config.txt }
 ```
 
-| Member | Command |
-| --- | --- |
-| Reynard | `git switch rey` |
-| Hafsa | `git switch hafsa` |
-| Farihin | `git switch farihin` |
-| Kefin | `git switch kefin` |
+Open local `config.txt` and enter your valid ILMU API key after `API_KEY=`. The example file documents the optional text and Vision model settings. Never commit your real key.
 
-If your local branch still ends with `-dev`, check with Reynard before renaming or deleting anything. Press `q` if the branch listing opens in a pager.
+Without ILMU configuration, Java scoring and financial management still work. AI explanations and screenshot scanning require the key. Foreign-currency conversion requires internet access when a usable rate is not cached.
 
-Once you're on your own branch and your working tree is clean:
+### 3. Start the website
 
 ```powershell
-git branch --show-current
-git status
-git pull origin main
+java -cp build WebServer
 ```
 
-<details>
-<summary>Git asks how to reconcile divergent branches?</summary>
+Open **[localhost:8080](http://localhost:8080/)** in Chrome. Complete guided onboarding or select **Continue with saved profile** if data already exists. Use fictional information for demonstrations.
 
-Use merging as the default in this repository:
+Keep the server running. Press Ctrl+C to stop it. Recompile after Java changes and hard-refresh the browser after HTML changes.
 
-```powershell
-git config pull.rebase false
-git pull origin main
-```
-
-If you encounter conflicts, coordinate with the team before resolving them.
-
-</details>
-
-</details>
-
-### Backend quick reference
-
-| Command (from the repository root) | What it does |
-| --- | --- |
-| `java src/WebServer.java` | Website + API on localhost:8080 (reloads `data/*.txt` on startup) |
-| `java src/Main.java` | Scanner console menu (option 13 also starts the website) |
-| `java src/TransactionPersistenceTest.java` | Mixed Income/Expense save + reload test, writes `reports/transaction_test_evidence.txt` |
-
-On JDK 21 or older, compile first: `javac -d out src/*.java`, then `java -cp out WebServer` (or `Main`).
-
-**ILMU:** copy `config.example.txt` to `config.txt` and put your key after `API_KEY=`. Without a key the app still works and shows the Java assessment only. Replies that are shown are logged in `ai_log.txt`.
-
-| Endpoint | Purpose |
-| --- | --- |
-| `GET/POST /api/profile` | Onboarding profile (website text format) |
-| `POST /api/expenses` | Website expense list |
-| `GET/POST/DELETE /api/transactions` | Income and expenses (`type=income` or `type=expense`, `amount=`, `date=`, `category=`, `essential=`, `source=`) |
-| `GET/POST /api/goals` | Savings goals (`goal=name\|target\|saved`) |
-| `GET /api/dashboard`, `GET /api/forecast` | Outlook, month-end projection and warning, ILMU explanation |
-| `POST /api/assess` | Affordability score + ILMU explanation |
-| `GET /api/report?month=2026-12` | Writes `reports/report_2026-12.txt` |
-
-Only requests from this computer's website or the CentsibleSpends extension are accepted (see `ApiSecurity`).
-
-### Website
-
-In PowerShell, from the repository root:
-
-```powershell
-java src/WebServer.java
-```
-
-Open **[localhost:8080](http://localhost:8080/)** in Chrome and click **Test Java Connection**. You should see:
-
-```text
-CentsibleSpends backend is working!
-```
-
-Keep the server running. Press `Ctrl + C` to stop it. Restart after Java changes; refresh the browser after changing the current HTML page. The startup command may change as Java classes are integrated.
-
-### Chrome extension
+### 4. Load the Chrome extension
 
 1. Open `chrome://extensions/` and enable Developer mode.
-2. Click **Load unpacked** and select the repository's `extension` folder.
-3. Pin CentsibleSpends, open its popup and click **Test Java Connection**.
-4. Reload the extension when its files change.
+2. Choose **Load unpacked** and select the repository's `extension` folder.
+3. Pin CentsibleSpends and check its connection to the Java backend.
+4. Visit a supported checkout or use the manual assessment popup. Confirm the detected total and currency before assessment.
+5. Reload the extension and refresh checkout tabs after extension changes.
 
-The Java backend must be running locally. No public hosting or Chrome Web Store publication is needed for this development version.
+The local Java backend must be running. No public hosting or Chrome Web Store publication is required.
+
+### 5. Optional Scanner console
+
+With the standalone server stopped:
+
+```powershell
+java -cp build Main
+```
+
+The console includes transaction management, goals, purchase assessment, forecasts, reports, ILMU questions and screenshot assessment. Option 13 starts the website server. The console screenshot scanner assumes MYR; use the website scanner for foreign-currency screenshots.
 
 <details>
-<summary><b>Project directory</b></summary>
+<summary><b>Automated tests and demonstration checks</b></summary>
+
+Run from the repository root after compilation:
+
+```powershell
+java -cp build TransactionPersistenceTest
+java -cp build FarihinScenarioTest
+java -cp build CurrencyConverterTest
+java -cp build CurrencyConverterTest --live
+java -cp build VisionApiTest
+```
+
+| Test | Coverage |
+| :--- | :--- |
+| TransactionPersistenceTest | Mixed ledger, polymorphism, invalid inputs, save/reload, corrupt lines and assessment integration |
+| FarihinScenarioTest | Behaviour profiles, adaptive forecasting, scoring, invalid data and history serialization |
+| CurrencyConverterTest | Currency parsing, conversion and offline fixtures; live mode connects to Frankfurter |
+| VisionApiTest | Upload validation and extraction parsing, including decimal consistency |
+
+During development, the transaction suite reported **26 passed, 0 failed** and the adaptive scenario produced the results shown above. A live Frankfurter test successfully converted USD50 into MYR. Offline Vision parser tests do not guarantee correct extraction from every screenshot.
+
+For a GUI demonstration, record fictional income and expenses, manage savings goals, restart and resume the saved profile, generate a monthly report, assess local and foreign prices, try the checkout overlay and scan a fictional screenshot.
+
+</details>
+
+<details>
+<summary><b>API reference</b></summary>
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| GET/POST `/api/profile` | Read or save the profile |
+| GET/POST/DELETE `/api/transactions` | Manage individual ledger transactions |
+| GET/POST `/api/goals` | Read or replace savings goals |
+| GET `/api/dashboard` | Dashboard data and ILMU guidance |
+| GET `/api/forecast` | Forecast and warning |
+| POST `/api/assess` | Purchase assessment, e.g. plain text `USD 50` |
+| GET `/api/report?month=2026-12` | Generate monthly TXT report |
+| POST `/api/vision/finance` | Extract financial screenshot fields |
+| POST `/api/vision/checkout` | Extract checkout total and currency |
+
+The older `/api/expenses` snapshot endpoint is retained for compatibility. The website uses individual transactions. Local request checks are implemented in `ApiSecurity`.
+
+</details>
+
+<details>
+<summary><b>Repository structure</b></summary>
 
 ```text
 WIX1002-FOP-HACKATHON/
-├── src/                 Java backend
-│   ├── Main.java
-│   └── WebServer.java
-├── website/             Onboarding and dashboard
+├── src/                 Java classes, server and tests
+├── website/index.html   Onboarding, dashboard and Vision interfaces
 ├── extension/           Chrome extension
-├── demo-store/          Checkout testing
-├── data/                Local financial records
-├── reports/             Generated reports
-├── assets/readme/       README graphics
-├── .gitignore
-├── config.example.txt
+├── data/                Local profile, goals and transactions
+├── reports/             Generated TXT reports and test evidence
+├── assets/readme/       Branding and concept graphics
+├── config.example.txt   Configuration template
 └── README.md
 ```
-
-Empty directories may not appear after cloning; Git does not track empty folders.
-
-</details>
-
-<details>
-<summary><b>Contributing and Git workflow</b></summary>
-
-Work on your assigned branch, not `main`. Before starting, save or commit existing changes and confirm that your working tree is clean:
-
-```powershell
-git branch --show-current
-git status
-git pull origin main
-```
-
-After making and testing your changes:
-
-```powershell
-git status
-git diff
-git add .
-git diff --cached
-```
-
-Review the staged files for secrets or private data before committing:
-
-```powershell
-git commit -m "Describe your changes"
-```
-
-Push to your own branch:
-
-| Member | Command |
-| --- | --- |
-| Reynard | `git push origin rey` |
-| Hafsa | `git push origin hafsa` |
-| Farihin | `git push origin farihin` |
-| Kefin | `git push origin kefin` |
-
-Discuss shared class and method changes before editing them. Coordinate merges into `main`, and never force push or overwrite another member's work.
 
 </details>
 
 ---
 
-## Development roadmap
+## Privacy and limitations
 
-The prototype foundations are in place. The next milestone is integrating the adaptive financial engine, forecasts, score and ILMU API. Expand each stage for the full checklist.
-
-<details>
-<summary><b>Implemented prototype foundations</b></summary>
-
-- [x] GitHub setup and Java environment
-- [x] Java HTTP server foundation
-- [x] Four-stage financial onboarding interface
-- [x] Multiple savings goals interface
-- [x] Spending behaviour questionnaire
-- [x] Financial dashboard interface
-- [x] Expense recording interface
-- [x] Cross-website checkout detection prototype
-- [x] Automatic checkout amount extraction
-- [x] Checkout assessment overlay
-- [x] Chrome extension-to-Java communication
-- [x] Java checkout amount validation
-- [x] Initial ILMU Playground testing
-
-</details>
-
-<details>
-<summary><b>In development</b></summary>
-
-- [ ] Java financial management classes
-- [ ] Transaction inheritance and polymorphism
-- [ ] Custom financial exception handling
-- [ ] Adaptive spending profiles and expense forecasting
-- [ ] Dashboard-based proactive financial warnings
-- [ ] Affordability scoring algorithm
-- [ ] Affordability score visualisation
-- [ ] Manual website purchase assessment
-- [ ] Permanent financial data storage
-- [ ] Scanner-based console menu
-- [ ] ILMU API integration and personalised explanations
-- [ ] Financial reports
-- [ ] Complete frontend-to-backend integration
-
-</details>
-
-<details>
-<summary><b>Planned enhancements</b></summary>
-
-- [ ] AI-assisted checkout amount detection
-- [ ] Manual assessment through the extension popup
-- [ ] Screenshot-assisted financial onboarding
-- [ ] International currency support
-- [ ] Expanded cross-website compatibility
-
-</details>
-
-<details>
-<summary><b>Final delivery</b></summary>
-
-- [ ] End-to-end testing
-- [ ] Rubric compliance verification
-- [ ] Project report and UML diagram
-- [ ] Demonstration video
-- [ ] Final submission
-
-</details>
-
-<details>
-<summary><b>Privacy and API security</b></summary>
-
-Keep the ILMU API key in local `config.txt` (see `config.example.txt`). Never commit credentials, real financial records, screenshots or private AI logs. Use fictional data for development. Financial records are intended to stay local; send only necessary information to ILMU with user consent. The application does not access bank accounts or execute transactions.
-
-</details>
-
-<details>
-<summary><b>Limitations</b></summary>
-
-This is a student-developed prototype. Forecasts depend on the quality and completeness of the provided data. Unexpected expenses and changes in spending habits can affect results. New users start with estimated profiles, and checkout support is limited to selected pages or manual entry. The score is not a credit score or a validated professional financial assessment.
-
-</details>
+- Financial records are stored locally in plain text. This is a single-user student prototype, not a production banking service.
+- ILMU receives relevant financial context and screenshots submitted for scanning. Redact names, account numbers and other sensitive details first.
+- Website uploads and raw Vision replies are not retained in the local log. Text AI explanations can be logged locally. Never commit private logs, API keys, real financial records or screenshots.
+- Forecast accuracy depends on complete and accurate records. AI explanations and extraction may be wrong.
+- Automatic checkout detection is heuristic; not every layout is supported. Manual entry and screenshot scanning are alternatives.
+- Foreign purchases are supported, but the financial ledger itself remains in MYR.
+- The application does not access bank accounts directly, execute payments or provide professional financial advice.
 
 ## Team
 
 **Team Coders · Universiti Malaya · Track 08 — Fintech & Personal Finance**
 
 | Member | Branch |
-| --- | --- |
+| :--- | :--- |
 | Reynard Marsleiter Supriyanto | `rey` |
 | Hafsa Zahid | `hafsa` |
 | Muhammad Aimin Farihin Bin A'rif | `farihin` |
 | Kefin Ramadhan Yuswandhi | `kefin` |
+
+Coordinate changes on individual branches and review staged files for sensitive information before committing. Merge after testing.
 
 ---
 
