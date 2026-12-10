@@ -35,7 +35,7 @@ public class ConsoleMenu {
         boolean running = true;
         while (running) {
             printMenu();
-            int choice = readInt("Choose an option: ", 0, 13);
+            int choice = readInt("Choose an option: ", 0, 14);
             System.out.println();
             try {
                 switch (choice) {
@@ -52,6 +52,7 @@ public class ConsoleMenu {
                     case 11: askIlmu(); break;
                     case 12: assessScreenshot(); break;
                     case 13: startServer(); break;
+                    case 14: searchExpenses(); break;
                     case 0:  running = false; break;
                     default: System.out.println("Unknown option.");
                 }
@@ -82,6 +83,7 @@ public class ConsoleMenu {
         System.out.println("11. Ask ILMU a money question");
         System.out.println("12. Assess a checkout screenshot (ILMU Vision, stretch)");
         System.out.println("13. Start website server (" + (serverRunning ? "running" : "stopped") + ")");
+        System.out.println("14. Search & sort expenses");
         System.out.println(" 0. Exit");
     }
 
@@ -103,7 +105,7 @@ public class ConsoleMenu {
 
     private void setUpProfile() throws IOException {
         System.out.println("Profile setup (this replaces your current profile; transactions are kept).");
-        String name = readLine("Your name: ");
+        String name = readValid("Your name: ", "name");
         double funds = readMoney("Money you have right now (RM): ");
         double essentials = readMoney("Essential expenses still to pay this month, e.g. rent, bills (RM): ");
         System.out.println("When do you usually spend the most? 1) early  2) middle  3) late  4) evenly  5) not sure");
@@ -126,7 +128,7 @@ public class ConsoleMenu {
 
     private void addIncome() throws InvalidTransactionException, IOException {
         double amount = readMoney("Amount received (RM): ");
-        String source = readLine("Source (e.g. Allowance, PTPTN, Part-time): ");
+        String source = readValid("Source (e.g. Allowance, PTPTN, Part-time): ", "text");
         LocalDate date = readDate();
         Transaction t = app.addIncome(date, amount, source);
         System.out.println("Saved " + t.getId() + ": " + t);
@@ -134,9 +136,9 @@ public class ConsoleMenu {
 
     private void addExpense() throws InvalidTransactionException, IOException {
         double amount = readMoney("Amount spent (RM): ");
-        String category = readLine("Category (e.g. Food, Transport, Shopping): ");
-        boolean essential = readLine("Is it essential (rent, bills, fees)? (y/n): ").toLowerCase().startsWith("y");
-        String description = readLine("Description (optional): ");
+        String category = Validator.toTitleCase(readValid("Category (e.g. Food, Transport, Shopping): ", "category"));
+        boolean essential = readValid("Is it essential (rent, bills, fees)? (y/n): ", "yesno").toLowerCase().startsWith("y");
+        String description = readValid("Description (optional): ", "optional");
         LocalDate date = readDate();
         Transaction t = app.addExpense(date, amount, category, essential, description);
         System.out.println("Saved " + t.getId() + ": " + t);
@@ -270,6 +272,68 @@ public class ConsoleMenu {
     }
 
     // ============================================================ input helpers
+
+    // ============================================== search & sort (Hafsa)
+
+    private void searchExpenses() {
+        FinanceManager fm = app.getFinance();
+        if (ExpenseSearch.allExpenses(fm).length == 0) {
+            System.out.println("No expenses recorded yet.");
+            return;
+        }
+        System.out.println("1. Search by category");
+        System.out.println("2. Search by keyword");
+        System.out.println("3. Top 5 largest expenses");
+        System.out.println("4. Essential vs optional spending");
+        int c = readInt("Choose: ", 1, 4);
+        Expense[] result;
+        if (c == 1) {
+            result = ExpenseSearch.searchByCategory(fm, readValid("Category: ", "category"));
+        } else if (c == 2) {
+            result = ExpenseSearch.searchByKeyword(fm, readValid("Keyword: ", "text"));
+        } else if (c == 3) {
+            result = ExpenseSearch.topExpenses(fm, 5);
+        } else {
+            double[] t = ExpenseSearch.essentialVsOptional(fm);
+            double sum = t[0] + t[1];
+            System.out.printf("Essential: RM%.2f (%.0f%%)%n", t[0], sum == 0 ? 0 : t[0] * 100 / sum);
+            System.out.printf("Optional : RM%.2f (%.0f%%)%n", t[1], sum == 0 ? 0 : t[1] * 100 / sum);
+            return;
+        }
+        if (result.length == 0) {
+            System.out.println("No matching expenses.");
+            return;
+        }
+        for (int i = 0; i < result.length; i++) System.out.println(result[i]);
+        System.out.printf("%d expense(s), total RM%.2f%n", result.length, ExpenseSearch.total(result));
+    }
+
+    /** Keeps asking until the input passes the matching Validator check. */
+    private String readValid(String prompt, String kind) {
+        while (true) {
+            String s = readLine(prompt);
+            boolean ok;
+            String hint;
+            if (kind.equals("name")) {
+                ok = Validator.isValidName(s);
+                hint = "Use 1-40 letters (spaces, ' . - allowed).";
+            } else if (kind.equals("category")) {
+                ok = Validator.isValidCategory(s);
+                hint = "Use 1-30 letters/digits (spaces, & - allowed).";
+            } else if (kind.equals("yesno")) {
+                ok = Validator.isYesNo(s);
+                hint = "Please type y or n.";
+            } else if (kind.equals("optional")) {
+                ok = Validator.isValidOptionalText(s);
+                hint = "Max 100 characters and no '|'.";
+            } else {
+                ok = Validator.isValidRequiredText(s);
+                hint = "This cannot be blank (max 100 characters, no '|').";
+            }
+            if (ok) return s;
+            System.out.println(hint);
+        }
+    }
 
     private void requireProfile() {
         if (!app.isReady()) throw new IllegalStateException("Set up your profile first (option 2).");
