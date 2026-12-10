@@ -11,7 +11,6 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
-import java.util.List;
 
 /** ILMU text explanations and image extraction. Screenshots and image replies are never logged locally. */
 public class AIHelper {
@@ -44,7 +43,7 @@ public class AIHelper {
 
     private void readConfig() {
         try {
-            List<String> lines = Files.readAllLines(Path.of(configFile), StandardCharsets.UTF_8);
+            String[] lines = Files.readString(Path.of(configFile), StandardCharsets.UTF_8).split("\\r\\n|\\r|\\n");
             for (String raw : lines) {
                 String line = raw.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;

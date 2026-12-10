@@ -44,7 +44,7 @@ public class TransactionPersistenceTest {
         FileManager files = new FileManager(testFolder.toString());
         files.saveAll(fm);
         print("transactions.txt:");
-        for (String line : Files.readAllLines(testFolder.resolve("transactions.txt"))) print("  " + line);
+        for (String line : Files.readString(testFolder.resolve("transactions.txt")).split("\\r\\n|\\r|\\n")) print("  " + line);
 
         FinanceManager reloaded = new FinanceManager();
         String warnings = files.loadAll(reloaded);

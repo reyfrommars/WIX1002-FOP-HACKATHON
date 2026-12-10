@@ -3,7 +3,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Protects every /api endpoint from unauthorised requests.
@@ -22,7 +21,7 @@ public final class ApiSecurity {
 
     public static void loadConfig(String configFile) {
         try {
-            List<String> lines = Files.readAllLines(Path.of(configFile), StandardCharsets.UTF_8);
+            String[] lines = Files.readString(Path.of(configFile), StandardCharsets.UTF_8).split("\\r\\n|\\r|\\n");
             for (String line : lines) {
                 if (line.trim().startsWith("EXTENSION_ID=")) extensionId = line.trim().substring(13).trim();
             }

@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.util.List;
 
 /**
  * Saves the financial records to local .txt files and reloads them on startup.
@@ -68,12 +67,12 @@ public class FileManager {
         // profile
         Path profilePath = folder.resolve("profile.txt");
         if (Files.exists(profilePath)) {
-            List<String> lines = Files.readAllLines(profilePath, StandardCharsets.UTF_8);
-            if (!lines.isEmpty() && lines.get(0).startsWith("setupDate=")) {
+            String[] lines = Files.readString(profilePath, StandardCharsets.UTF_8).split("\\r\\n|\\r|\\n");
+            if (lines.length > 0 && lines[0].startsWith("setupDate=")) {
                 try {
-                    LocalDate setup = LocalDate.parse(lines.get(0).substring(10).trim());
+                    LocalDate setup = LocalDate.parse(lines[0].substring(10).trim());
                     StringBuilder body = new StringBuilder();
-                    for (int i = 1; i < lines.size(); i++) body.append(lines.get(i)).append("\n");
+                    for (int i = 1; i < lines.length; i++) body.append(lines[i]).append("\n");
                     fm.setProfile(body.toString(), setup);
                 } catch (DateTimeException | IllegalArgumentException e) {
                     warnings.append("profile.txt ignored: ").append(e.getMessage()).append("\n");
@@ -85,11 +84,11 @@ public class FileManager {
         Path goalsPath = folder.resolve("goals.txt");
         if (Files.exists(goalsPath)) {
             fm.clearGoalsForLoad();
-            List<String> lines = Files.readAllLines(goalsPath, StandardCharsets.UTF_8);
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).trim().isEmpty()) continue;
+            String[] lines = Files.readString(goalsPath, StandardCharsets.UTF_8).split("\\r\\n|\\r|\\n");
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].trim().isEmpty()) continue;
                 try {
-                    fm.addGoal(SavingsGoal.fromFileLine(lines.get(i)));
+                    fm.addGoal(SavingsGoal.fromFileLine(lines[i]));
                 } catch (InvalidTransactionException e) {
                     warnings.append("goals.txt line ").append(i + 1).append(" skipped: ").append(e.getMessage()).append("\n");
                 }
@@ -99,11 +98,11 @@ public class FileManager {
         // transactions
         Path txPath = folder.resolve("transactions.txt");
         if (Files.exists(txPath)) {
-            List<String> lines = Files.readAllLines(txPath, StandardCharsets.UTF_8);
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).trim().isEmpty()) continue;
+            String[] lines = Files.readString(txPath, StandardCharsets.UTF_8).split("\\r\\n|\\r|\\n");
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].trim().isEmpty()) continue;
                 try {
-                    fm.addLoaded(Transaction.fromFileLine(lines.get(i)));
+                    fm.addLoaded(Transaction.fromFileLine(lines[i]));
                 } catch (InvalidTransactionException e) {
                     warnings.append("transactions.txt line ").append(i + 1).append(" skipped: ").append(e.getMessage()).append("\n");
                 }
