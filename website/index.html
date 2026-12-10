@@ -611,6 +611,23 @@ select:focus {
         @media(max-width:760px) { .intel-grid { grid-template-columns:1fr; } .intel-heading { flex-wrap:wrap; } .intel-panel { padding:16px; } }
         @media(max-width:390px) { .intel-forecast-grid { grid-template-columns:1fr; } .intel-block { padding:12px; } }
         @media(prefers-reduced-motion:reduce) { .intel-track > div { transition:none; } }
+        .finance-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .finance-actions button { width:auto; margin:0; padding:10px 14px; font-size:13px; }
+        .goal-progress { height:7px; background:var(--border); border-radius:8px; overflow:hidden; margin-top:10px; }
+        .goal-progress > div { height:100%; background:var(--accent); border-radius:8px; }
+        .transaction-income { color:#82c9ad; }
+        .transaction-expense { color:#ed969a; }
+        #incomeForm, #dashboardGoalEditor { margin-top:16px; }
+        button:disabled { opacity:.55; cursor:not-allowed; }
+        /* Monthly reports: Java generates the report; the browser only displays and downloads it. */
+        .report-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:end; margin-top:12px; }
+        .report-controls label { margin:0 0 8px; }
+        .report-controls button { width:auto; margin:0; white-space:nowrap; }
+        input[type="month"] { color-scheme:dark; }
+        .report-output { margin-top:16px; border:1px solid var(--border); background:var(--background); border-radius:12px; padding:16px; }
+        .report-output pre { font:13px/1.65 Consolas, "Courier New", monospace; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; max-height:450px; overflow:auto; margin:14px 0 0; }
+        .report-output .finance-actions { justify-content:space-between; }
+        @media(max-width:600px) { .report-controls { grid-template-columns:1fr; } .report-controls button { width:100%; } }
     </style>
 </head>
 
@@ -717,6 +734,8 @@ select:focus {
                 <button type="submit">
                     Continue &rarr;
                 </button>
+                <button type="button" class="secondary-button" id="resumeSavedProfile" hidden>Continue with saved profile</button>
+                <p id="savedProfileMessage" class="dash-note" role="status"></p>
 
             </form>
 
@@ -998,7 +1017,7 @@ select:focus {
     </main>
 
 
-    <!-- DASHBOARD: shows session inputs; Java-derived values await integration. -->
+    <!-- DASHBOARD: financial results supplied by Java. -->
     <main id="dashboard" class="dashboard" hidden>
         <div class="dashboard-heading">
             <div>
@@ -1030,8 +1049,21 @@ select:focus {
                 <p class="dash-note">Your profile will develop as you record expenses.</p>
             </section>
             <section class="dashboard-panel">
-                <h2>Savings goals</h2>
+                <div class="expense-header">
+                    <h2>Savings goals</h2>
+                    <button type="button" class="secondary-button" id="manageGoalsButton" aria-expanded="false" aria-controls="dashboardGoalEditor">Manage goals</button>
+                </div>
                 <div id="dashboardGoals"></div>
+                <form id="dashboardGoalEditor" hidden>
+                    <p class="dash-note">Edit your protected savings and targets. Saved money is reserved, not deducted again from your current funds.</p>
+                    <div id="dashboardGoalFields"></div>
+                    <button type="button" class="add-goal" id="dashboardAddGoal">+ Add goal</button>
+                    <div class="button-row">
+                        <button type="button" class="secondary-button" id="cancelGoalEdit">Cancel</button>
+                        <button type="submit">Save goals</button>
+                    </div>
+                </form>
+                <p class="expense-message" id="dashboardGoalMessage" role="status"></p>
             </section>
         </div>
         <section class="dashboard-panel intel-panel" aria-labelledby="intelHeading">
@@ -1077,7 +1109,7 @@ select:focus {
                     </div>
                 </div>
             </div>
-            <p class="dash-note">Forecasts are estimates, not guarantees. Your local session inputs are not yet synchronised with Java.</p>
+            <p class="dash-note">Forecasts are estimates, not guarantees. Financial calculations are supplied by Java.</p>
         </section>
         <section class="dashboard-panel purchase-panel" aria-labelledby="webPurchaseHeading">
             <div class="purchase-heading">
@@ -1092,15 +1124,18 @@ select:focus {
                 <form id="webPurchaseForm" class="purchase-form">
                     <label for="webPurchaseName">What are you buying? (optional)</label>
                     <input id="webPurchaseName" type="text" maxlength="100" placeholder="e.g. Wireless headphones" autocomplete="off">
-                    <label for="webPurchaseAmount">Proposed purchase amount (RM)</label>
+                    <label for="webPurchaseCurrency">Purchase currency</label>
+                    <select id="webPurchaseCurrency"><option value="MYR">MYR</option><option value="USD">USD</option><option value="SGD">SGD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="IDR">IDR</option><option value="CNY">CNY</option><option value="JPY">JPY</option><option value="HKD">HKD</option><option value="INR">INR</option></select>
+                    <label for="webPurchaseAmount">Proposed purchase amount</label>
                     <div class="purchase-price">
-                        <span aria-hidden="true">RM</span>
+                        <span aria-hidden="true" id="webCurrencySymbol">MYR</span>
                         <input id="webPurchaseAmount" type="text" inputmode="decimal" maxlength="12" placeholder="200.00" autocomplete="off" required>
                     </div>
+                    <p class="dash-note">Foreign prices are automatically converted to MYR using Frankfurter reference rates. Actual bank rates and fees may differ.</p>
                     <button id="webPurchaseButton" type="submit">Evaluate purchase &rarr;</button>
                     <p id="webPurchaseStatus" class="dash-note" role="status">Enter an amount to begin.</p>
                     <p class="dash-note">This is a what-if assessment. It does not create an expense or change your balance. The optional item name stays on this page.</p>
-                    <p class="dash-note" id="webPurchaseProfileNote">Session preview: your onboarding and expense records are not yet synchronised with Java. Any completed assessment uses the server's financial profile, not necessarily the details shown above.</p>
+                    <p class="dash-note" id="webPurchaseProfileNote">Assessments use the financial profile and transactions saved by Java.</p>
                 </form>
                 <div class="purchase-result" aria-label="Purchase assessment results">
                     <div class="purchase-outlook">
@@ -1169,15 +1204,53 @@ select:focus {
             </form>
             <p id="expenseMessage" class="expense-message" role="status"></p>
         </section>
+        <section class="dashboard-panel expense-section" aria-labelledby="incomeHeading">
+            <div class="expense-header">
+                <h2 id="incomeHeading">Record income</h2>
+                <button type="button" id="toggleIncomeForm" aria-expanded="false" aria-controls="incomeForm">+ Add income</button>
+            </div>
+            <p class="dash-note">Record money you have received, such as allowance or part-time earnings.</p>
+            <form id="incomeForm" hidden>
+                <label for="incomeSource">Income source</label>
+                <input id="incomeSource" maxlength="100" placeholder="e.g. Part-time job" required>
+                <div class="expense-fields">
+                    <div><label for="incomeAmount">Amount (RM)</label><input id="incomeAmount" type="number" min="0.01" step="0.01" required></div>
+                    <div><label for="incomeDate">Date received</label><input id="incomeDate" type="date" required></div>
+                </div>
+                <button type="submit">Record income</button>
+            </form>
+            <p id="incomeMessage" class="expense-message" role="status"></p>
+        </section>
         <section class="dashboard-panel expense-section" aria-labelledby="recentExpensesHeading">
             <div class="expense-header">
-                <h2 id="recentExpensesHeading">Recent expenses</h2>
+                <h2 id="recentExpensesHeading">Transaction history</h2>
                 <span class="dash-note" id="expenseCount">0 records</span>
             </div>
             <div id="expenseRecords"></div>
-            <p class="dash-note">Session records only. Your funds and budget will update when Java is connected.</p>
+            <p id="historyMessage" class="expense-message" role="status"></p>
+            <p class="dash-note">Income and expenses are saved by Java. Balances and forecasts refresh after changes.</p>
         </section>
-        <p class="dash-note dashboard-session">Session preview · Data resets on refresh. Use fictional data.</p>
+        <section class="dashboard-panel expense-section" aria-labelledby="monthlyReportHeading">
+            <div class="eyebrow">Financial records / Review</div>
+            <h2 id="monthlyReportHeading" style="margin-top:8px">Monthly financial report</h2>
+            <p class="dash-note">Review your income, expenses and savings using a report generated from your saved Java records.</p>
+            <form id="monthlyReportForm" class="report-controls">
+                <div>
+                    <label for="reportMonth">Report month</label>
+                    <input id="reportMonth" type="month" required>
+                </div>
+                <button id="generateReportButton" type="submit">Generate report &rarr;</button>
+            </form>
+            <p id="monthlyReportStatus" class="expense-message" role="status">Choose a month to generate a report.</p>
+            <div id="monthlyReportOutput" class="report-output" hidden>
+                <div class="finance-actions">
+                    <div><strong id="monthlyReportTitle">Report preview</strong><p id="monthlyReportFile" class="dash-note"></p></div>
+                    <button id="downloadReportButton" type="button" class="secondary-button">Download .txt</button>
+                </div>
+                <pre id="monthlyReportText" tabindex="0" aria-label="Monthly report text"></pre>
+            </div>
+        </section>
+        <p class="dash-note dashboard-session">Local financial records are managed by Java. Use fictional data for testing.</p>
     </main>
 
     <footer>
@@ -1188,7 +1261,7 @@ select:focus {
 
     <script>
 
-        // Temporary profile held in browser memory
+        // Browser view state; Java owns saved financial records.
         const profile = { expenses: [] };
 
         const profileStep =
@@ -1236,6 +1309,12 @@ select:focus {
                 nameInput.focus();
                 return;
             }
+
+            if (savedProfileExists && !setupEditAcknowledged &&
+                !window.confirm("A saved financial profile already exists. Starting setup again changes the financial baseline and savings goals. Choose Continue with saved profile instead if you only want to view or add expenses. Continue with setup?")) {
+                return;
+            }
+            if (savedProfileExists) setupEditAcknowledged = true;
 
             document.getElementById("greeting").textContent =
                 "Hi " + profile.name +
@@ -1650,6 +1729,8 @@ try {
     }
 
     habitMessage.textContent = "";
+    savedProfileExists = true;
+    document.getElementById("resumeSavedProfile").hidden = false;
 
     showDashboard();
 
@@ -1721,47 +1802,35 @@ document.getElementById("mainCategory")
             document.getElementById("dashboardWelcome").textContent = "Welcome, " + profile.name + ".";
             document.getElementById("dashboardFunds").textContent = formatMoney(profile.availableFunds);
             document.getElementById("dashboardEssentials").textContent = formatMoney(profile.essentialExpenses);
-            document.getElementById("dashboardPattern").textContent = patterns[habits.spendingPattern];
-            document.getElementById("dashboardFrequency").textContent = frequencies[habits.shoppingFrequency];
+            document.getElementById("dashboardPattern").textContent = patterns[habits.spendingPattern] || "See spending intelligence";
+            document.getElementById("dashboardFrequency").textContent = frequencies[habits.shoppingFrequency] || "Not available from saved profile";
             document.getElementById("dashboardCategory").textContent = habits.mainCategory === "other"
-                ? habits.otherCategory : categories[habits.mainCategory];
-            document.getElementById("dashboardEstimate").textContent = habits.remainingExpenseEstimate === null
-                ? "Not provided" : formatMoney(habits.remainingExpenseEstimate);
+                ? habits.otherCategory : (categories[habits.mainCategory] || "Not available from saved profile");
+            document.getElementById("dashboardEstimate").textContent = habits.remainingExpenseEstimate == null
+                ? "Not available" : formatMoney(habits.remainingExpenseEstimate);
 
-            const list = document.getElementById("dashboardGoals");
-            list.replaceChildren();
-            if (profile.savingsGoals.length === 0) {
-                const empty = document.createElement("p");
-                empty.className = "dash-note";
-                empty.textContent = "No savings goals added yet.";
-                list.appendChild(empty);
-            }
-            for (let i = 0; i < profile.savingsGoals.length; i++) {
-                const goal = profile.savingsGoals[i];
-                const card = document.createElement("div");
-                card.className = "dash-goal";
-                const name = document.createElement("strong");
-                name.textContent = goal.name;
-                const amount = document.createElement("p");
-                amount.textContent = formatMoney(goal.currentSavings) + " saved / " + formatMoney(goal.targetAmount) + " target";
-                card.append(name, amount);
-                if (goal.targetDate) {
-                    const date = document.createElement("p");
-                    date.textContent = "Target date: " + goal.targetDate;
-                    card.appendChild(date);
-                }
-                list.appendChild(card);
-            }
+            renderDashboardGoals();
             document.getElementById("onboarding").hidden = true;
             document.getElementById("dashboard").hidden = false;
             document.title = "CentsibleSpends | Dashboard";
             document.getElementById("dashboardWelcome").focus({preventScroll: true});
             refreshIntelligence();
+            refreshSavedBalances().catch(error => { historyMessage.textContent = "Could not refresh profile: " + error.message; });
+            loadExpenseHistory().catch(error => {
+                expenseMessage.textContent = "Could not load saved transactions: " + error.message;
+            });
             window.scrollTo(0, 0);
         }
 
         // Return to the first stage without clearing the existing form inputs.
         document.getElementById("editSetupButton").addEventListener("click", function() {
+            if (transactionBusy) return;
+            if (!window.confirm("Editing setup changes the financial baseline. Existing transactions remain saved and may affect the new balance. Continue only if you intend to update your starting funds and goals.")) return;
+            setupEditAcknowledged = true;
+            resetMonthlyReport();
+            closeGoalEditor();
+            resetWebPurchase();
+            resetIntelligence();
             document.getElementById("dashboard").hidden = true;
             document.getElementById("onboarding").hidden = false;
             profileStep.style.display = "block";
@@ -1776,64 +1845,71 @@ document.getElementById("mainCategory")
             window.scrollTo(0, 0);
         });
     
-        let expenseSyncQueue = Promise.resolve();
-let expenseSyncRevision = 0;
+        let transactionBusy = false;
+        let expenseHistoryRevision = 0;
 
-function syncExpenseHistory() {
-
-    const revision = ++expenseSyncRevision;
-
-    const lines = profile.expenses.map(function(expense) {
-
-        return "expense=" +
-            expense.date + "|" +
-            expense.category + "|" +
-            expense.amount.toFixed(2) + "|" +
-            (expense.essential ? "essential" : "optional");
-
-    });
-
-    expenseMessage.textContent = "Synchronising expenses with Java...";
-
-    expenseSyncQueue = expenseSyncQueue.then(async function() {
-
-        try {
-
-            const response = await fetch("/api/expenses", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "text/plain; charset=UTF-8"
-                },
-                body: lines.join("\n"),
-                signal: AbortSignal.timeout(10000)
-            });
-
+        async function transactionRequest(method, body, id) {
+            const url = "/api/transactions" +
+                (id ? "?id=" + encodeURIComponent(id) : "");
+            const options = {
+                method,
+                cache: "no-store",
+                signal: AbortSignal.timeout(30000)
+            };
+            if (body !== undefined) {
+                options.headers = {"Content-Type": "text/plain; charset=UTF-8"};
+                options.body = body;
+            }
+            const response = await fetch(url, options);
             const data = await response.json();
-
-            if (!response.ok || data.status !== "saved") {
-                throw new Error(data.message || "Synchronisation failed.");
+            if (!response.ok) {
+                throw new Error(data.message || "Transaction request failed.");
             }
-
-            if (revision === expenseSyncRevision) {
-                expenseMessage.textContent =
-                    "Expense history synchronised with Java.";
-            }
-
-        } catch (error) {
-
-            if (revision === expenseSyncRevision) {
-                expenseMessage.textContent =
-                    "Expenses saved locally but not synchronised: " +
-                    error.message;
-            }
-
+            return data;
         }
 
-    });
+        async function loadExpenseHistory() {
+            const revision = ++expenseHistoryRevision;
+            const data = await transactionRequest("GET");
+            if (!Array.isArray(data.transactions)) {
+                throw new Error("Invalid transaction history returned by Java.");
+            }
+            if (revision !== expenseHistoryRevision) return;
+            profile.expenses = data.transactions
+                .map(t => ({
+                    type: String(t.type).toUpperCase(),
+                    id: t.id,
+                    description: t.description || t.category || t.type,
+                    amount: t.amount,
+                    category: t.category || "Other",
+                    date: t.date,
+                    essential: t.essential === true
+                }));
+            renderExpenses();
+        }
 
-    return expenseSyncQueue;
-}
-        // Expense recording: collect raw inputs and display temporary records.
+        function setTransactionBusy(busy) {
+            transactionBusy = busy;
+            expenseForm.querySelector('button[type="submit"]').disabled = busy;
+            incomeForm.querySelector('button[type="submit"]').disabled = busy;
+            document.getElementById("manageGoalsButton").disabled = busy;
+            document.querySelectorAll("#dashboardGoalEditor button").forEach(button => button.disabled = busy);
+            if (!busy) updateDashboardGoalLimit();
+            document.querySelectorAll("#expenseRecords button").forEach(button => {
+                button.disabled = busy;
+            });
+        }
+
+        async function refreshAfterTransaction() {
+            resetWebPurchase("Financial records changed. Re-evaluate your purchase.");
+            resetMonthlyReport("Financial records changed. Generate a fresh report.");
+            const history = loadExpenseHistory();
+            const balances = refreshSavedBalances();
+            refreshIntelligence();
+            await Promise.all([history, balances]);
+        }
+
+        // Expense recording: Java owns the permanent transaction ledger.
         // No deductions, forecasts or affordability calculations happen here.
         const expenseForm = document.getElementById("expenseForm");
         const expenseDate = document.getElementById("expenseDate");
@@ -1841,7 +1917,6 @@ function syncExpenseHistory() {
         const expenseOther = document.getElementById("expenseOther");
         const expenseMessage = document.getElementById("expenseMessage");
         const toggleExpenseForm = document.getElementById("toggleExpenseForm");
-        let nextExpenseId = 1;
 
         function localToday() {
             const now = new Date();
@@ -1877,33 +1952,62 @@ function syncExpenseHistory() {
         expenseOther.addEventListener("input", function() { this.setCustomValidity(""); });
         expenseDate.addEventListener("focus", function() { this.max = localToday(); });
 
-        expenseForm.addEventListener("submit", function(event) {
+        expenseForm.addEventListener("submit", async function(event) {
             event.preventDefault();
+            if (transactionBusy) return;
             expenseDate.max = localToday();
             if (!expenseForm.reportValidity()) return;
+
             const description = document.getElementById("expenseDescription").value.trim();
             const amount = Number(document.getElementById("expenseAmount").value);
             if (!description || !Number.isFinite(amount) || amount <= 0) return;
-            if (expenseCategory.value === "other" && !expenseOther.value.trim()) {
+
+            const category = expenseCategory.value === "other"
+                ? expenseOther.value.trim() : expenseCategory.value;
+            if (!category) {
                 expenseOther.setCustomValidity("Please specify your category.");
                 expenseOther.reportValidity();
                 return;
             }
-            profile.expenses.push({
-                id: nextExpenseId++,
-                description: description,
-                amount: amount,
-                category: expenseCategory.value,
-                otherCategory: expenseCategory.value === "other" ? expenseOther.value.trim() : null,
-                date: expenseDate.value,
-                essential: document.getElementById("expenseType").value === "essential"
-            });
-            expenseForm.reset();
-            updateExpenseCategory();
-            setExpenseFormVisible(false);
-            renderExpenses();
-            syncExpenseHistory();
-            toggleExpenseForm.focus();
+            if (/[|\r\n]/.test(description + category)) {
+                expenseMessage.textContent = "Please remove pipes or line breaks from the description and category.";
+                return;
+            }
+            const essential = document.getElementById("expenseType").value === "essential";
+            const body = [
+                "type=expense",
+                "amount=" + amount,
+                "date=" + expenseDate.value,
+                "category=" + category,
+                "description=" + description,
+                "essential=" + essential
+            ].join("\n");
+
+            setTransactionBusy(true);
+            resetWebPurchase("Updating your financial records...");
+            resetIntelligence("Saving expense to Java...");
+            expenseMessage.textContent = "Saving expense...";
+            let saved = false;
+            try {
+                const data = await transactionRequest("POST", body);
+                if (data.status !== "saved") throw new Error("Java did not confirm the save.");
+                saved = true;
+                expenseForm.reset();
+                updateExpenseCategory();
+                setExpenseFormVisible(false);
+                await refreshAfterTransaction();
+                expenseMessage.textContent = "Expense recorded successfully.";
+                toggleExpenseForm.focus();
+            } catch (error) {
+                expenseMessage.textContent = saved
+                    ? "Expense saved, but history could not refresh. Reload the dashboard."
+                    : "Could not confirm expense: " + error.message + ". Check the saved history before retrying.";
+                if (!saved) {
+                    try { await refreshAfterTransaction(); } catch (_) {}
+                }
+            } finally {
+                setTransactionBusy(false);
+            }
         });
 
         function renderExpenses() {
@@ -1918,12 +2022,12 @@ function syncExpenseHistory() {
             if (profile.expenses.length === 0) {
                 const empty = document.createElement("p");
                 empty.className = "dash-note";
-                empty.textContent = "No expenses recorded yet.";
+                empty.textContent = "No transactions recorded yet.";
                 list.appendChild(empty);
                 return;
             }
             const ordered = profile.expenses.slice().sort(function(a, b) {
-                return b.date.localeCompare(a.date) || b.id - a.id;
+                return b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id), undefined, {numeric: true});
             });
             for (const expense of ordered) {
                 const entry = document.createElement("div");
@@ -1934,24 +2038,44 @@ function syncExpenseHistory() {
                 name.textContent = expense.description;
                 const detail = document.createElement("p");
                 detail.className = "dash-note";
-                detail.textContent = (expense.category === "other" ? expense.otherCategory : labels[expense.category]) +
-                    " · " + expense.date + " · " + (expense.essential ? "Essential" : "Optional");
+                const isIncome = expense.type === "INCOME";
+                detail.textContent = (isIncome ? "Income" : (labels[expense.category] || expense.category)) +
+                    " · " + expense.date + (isIncome ? "" : " · " + (expense.essential ? "Essential" : "Optional"));
                 meta.append(name, detail);
                 const value = document.createElement("span");
                 value.className = "expense-value";
-                value.textContent = formatMoney(expense.amount);
+                value.textContent = (isIncome ? "+" : "−") + formatMoney(expense.amount);
+                value.classList.add(isIncome ? "transaction-income" : "transaction-expense");
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.className = "remove-goal";
                 remove.textContent = "Remove";
-                remove.setAttribute("aria-label", "Remove expense " + expense.description);
-                remove.addEventListener("click", function() {
-                    profile.expenses = profile.expenses.filter(function(record) {
-                        return record.id !== expense.id;
-                    });
-                    renderExpenses();
-                    syncExpenseHistory();
-                    toggleExpenseForm.focus();
+                remove.setAttribute("aria-label", "Remove transaction " + expense.description);
+                remove.disabled = transactionBusy;
+                remove.addEventListener("click", async function() {
+                    if (transactionBusy) return;
+                    setTransactionBusy(true);
+                    resetWebPurchase("Updating your financial records...");
+                    resetIntelligence("Removing transaction from Java...");
+                    historyMessage.textContent = "Removing transaction...";
+                    let deleted = false;
+                    try {
+                        const data = await transactionRequest("DELETE", undefined, expense.id);
+                        if (data.status !== "deleted") throw new Error("Java did not confirm the removal.");
+                        deleted = true;
+                        await refreshAfterTransaction();
+                        historyMessage.textContent = "Transaction removed successfully.";
+                        document.getElementById("recentExpensesHeading").scrollIntoView({block:"nearest"});
+                    } catch (error) {
+                        historyMessage.textContent = deleted
+                            ? "Transaction removed, but history could not refresh. Reload the dashboard."
+                            : "Could not confirm removal: " + error.message + ". Check the saved history.";
+                        if (!deleted) {
+                            try { await refreshAfterTransaction(); } catch (_) {}
+                        }
+                    } finally {
+                        setTransactionBusy(false);
+                    }
                 });
                 entry.append(meta, value, remove);
                 list.appendChild(entry);
@@ -1963,6 +2087,12 @@ function syncExpenseHistory() {
         // Manual purchase evaluation. Only the amount is sent to the current Java endpoint.
         const webPurchaseForm = document.getElementById("webPurchaseForm");
         const webPurchaseAmount = document.getElementById("webPurchaseAmount");
+        const webPurchaseCurrency = document.getElementById("webPurchaseCurrency");
+        webPurchaseCurrency.addEventListener("change", function() {
+            const currency = this.value;
+            document.getElementById("webCurrencySymbol").textContent = currency;
+            resetWebPurchase();
+        });
         const webPurchaseButton = document.getElementById("webPurchaseButton");
         const webPurchaseStatus = document.getElementById("webPurchaseStatus");
         let webPurchaseRevision = 0;
@@ -2009,7 +2139,7 @@ function syncExpenseHistory() {
 
         function renderWebPurchase(data) {
             if (String(data.status).trim().toLowerCase() === "pending") {
-                webPurchaseStatus.textContent = "Amount verified by Java. Financial analysis is pending backend integration.";
+                webPurchaseStatus.textContent = "Complete financial setup to receive a Java assessment.";
                 purchaseField("webPurchaseRisk").textContent = "Financial analysis pending";
                 purchaseField("webPurchaseRisk").style.color = "var(--warning)";
                 return;
@@ -2038,24 +2168,28 @@ function syncExpenseHistory() {
             purchaseField("webPurchaseConfidence").textContent = webPurchaseText(data.confidence);
             purchaseField("webPurchaseInsight").textContent = typeof data.aiExplanation === "string" && data.aiExplanation.trim()
                 ? data.aiExplanation : "AI explanation unavailable. The Java assessment is still available.";
-            webPurchaseStatus.textContent = "Assessment received from Java using your saved financial profile.";
+            webPurchaseStatus.textContent = data.originalCurrency && data.originalCurrency !== "MYR"
+                ? data.originalCurrency + " " + data.originalAmount + " → " + formatMoney(data.convertedAmountMYR) + " at " + data.exchangeRateToMYR + " MYR per unit (Frankfurter, " + data.exchangeRateDate + (data.exchangeRateFallback ? "; cached fallback" : "") + "). Assessment uses your MYR profile. Bank fees may differ."
+                : "Assessment received from Java using your saved financial profile.";
         }
 
         webPurchaseForm.addEventListener("input", () => resetWebPurchase());
         webPurchaseForm.addEventListener("submit", async function(event) {
             event.preventDefault();
-            if (webPurchaseButton.disabled) return;
+            if (webPurchaseButton.disabled || transactionBusy) return;
             resetWebPurchase();
             const amount = webPurchaseAmount.value.trim();
             if (!/^\d{1,9}(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
                 webPurchaseStatus.textContent = "Enter a valid positive amount, e.g. 200.00.";
                 return;
             }
+            const currency = webPurchaseCurrency.value;
+            const requestAmount = currency + " " + amount;
             const revision = webPurchaseRevision;
             const controller = new AbortController();
             webPurchaseController = controller;
             let timedOut = false;
-            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
+            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 45000);
             webPurchaseButton.disabled = true;
             webPurchaseButton.textContent = "Evaluating…";
             webPurchaseStatus.textContent = "Requesting Java assessment…";
@@ -2063,7 +2197,7 @@ function syncExpenseHistory() {
                 const response = await fetch("/api/assess", {
                     method: "POST",
                     headers: { "Content-Type": "text/plain; charset=UTF-8" },
-                    body: "RM " + amount,
+                    body: requestAmount,
                     signal: controller.signal
                 });
                 let data;
@@ -2090,15 +2224,9 @@ function syncExpenseHistory() {
                 }
             }
         });
-        // Clear old what-if results whenever the session's financial inputs change.
-        document.getElementById("editSetupButton").addEventListener("click", () => resetWebPurchase());
-        expenseForm.addEventListener("submit", () => resetWebPurchase());
-        document.getElementById("expenseRecords").addEventListener("click", event => {
-            if (event.target.closest("button")) resetWebPurchase();
-        });
+        // Purchase results are cleared explicitly when financial records change.
 
-        // Proposed GET /api/dashboard contract; Java is the sole source of financial predictions.
-        // Until session-profile synchronisation is implemented, do not present server values as personal.
+        // Java is the sole source of financial predictions.
         const intel = id => document.getElementById(id);
         const intelRefresh = intel("intelRefresh");
         let intelRevision = 0;
@@ -2145,6 +2273,13 @@ function syncExpenseHistory() {
         }
 
         function renderIntelligence(data) {
+            const funds = webPurchaseNumber(data.currentFunds);
+            const essentials = webPurchaseNumber(data.remainingEssentials);
+            intel("dashboardFunds").textContent = funds === null ? "Unavailable" : formatMoney(funds);
+            intel("dashboardEssentials").textContent = essentials === null ? "Unavailable" : formatMoney(essentials);
+            if (!profile.spendingHabits.spendingPattern) {
+                intel("dashboardPattern").textContent = intelText(data.spendingPattern);
+            }
 
     const basis = data.forecastBasis;
     const hasForecast = basis === "HISTORY" ||
@@ -2193,25 +2328,29 @@ function syncExpenseHistory() {
             ? formatMoney(forecast)
             : "Insufficient data";
 
-    intel("intelBalance").textContent =
-        "Awaiting backend calculation";
+    const projected = webPurchaseNumber(data.projectedBalance);
+    intel("intelBalance").textContent = hasForecast && projected !== null
+        ? formatMoney(projected) : "Insufficient data";
+    intel("intelBalance").style.color = hasForecast && projected !== null
+        ? (projected < 0 ? "#ed969a" : "var(--accent)") : "";
 
     intel("intelChartBasis").textContent =
         "Weekly spending breakdown not yet available.";
 
-    intel("intelWarningTitle").textContent =
-        hasForecast
-            ? "Spending guidance"
-            : "Insufficient spending data";
-
-    intel("intelWarningMessage").textContent =
-        hasForecast
-            ? intelText(data.advice)
-            : "Provide an expense estimate or more spending history.";
+    const rawWarning = String(data.warningLevel || "").toUpperCase();
+    const warning = ({OK:"LOW", CAUTION:"MEDIUM", WARNING:"HIGH"})[rawWarning] || rawWarning;
+    const warningTitles = {LOW: "Low financial risk", MEDIUM: "Limited financial cushion", HIGH: "Financial pressure detected"};
+    intel("intelWarning").dataset.level = hasForecast && Object.hasOwn(warningTitles, warning) ? warning : "PENDING";
+    intel("intelWarningTitle").textContent = hasForecast
+        ? (warningTitles[warning] || "Spending guidance")
+        : "Insufficient spending data";
+    intel("intelWarningMessage").textContent = hasForecast
+        ? intelText(data.warningMessage, intelText(data.advice))
+        : "Provide an expense estimate or more spending history.";
 
     intel("intelInsight").textContent =
         intelText(data.aiExplanation,
-            "ILMU integration pending.");
+            "AI explanation unavailable. Java's financial outlook is shown independently.");
 
     intel("intelBudgetNote").textContent =
         hasForecast
@@ -2228,7 +2367,7 @@ function syncExpenseHistory() {
             const controller = new AbortController();
             intelController = controller;
             let timedOut = false;
-            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
+            const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 45000);
             intelRefresh.disabled = true;
             intelRefresh.textContent = "Checking…";
             try {
@@ -2263,11 +2402,356 @@ function syncExpenseHistory() {
         }
 
         intelRefresh.addEventListener("click", refreshIntelligence);
-        document.getElementById("editSetupButton").addEventListener("click", () => resetIntelligence());
-        expenseForm.addEventListener("submit", () => resetIntelligence("Session expenses changed. Save and synchronise them with Java before relying on a new forecast."));
-        document.getElementById("expenseRecords").addEventListener("click", event => {
-            if (event.target.closest("button")) resetIntelligence("Session expenses changed. Save and synchronise them with Java before relying on a new forecast.");
+
+        // Resume saved data without POSTing onboarding or replacing any transaction.
+        let savedProfileExists = false;
+        let setupEditAcknowledged = false;
+        const resumeButton = document.getElementById("resumeSavedProfile");
+        const savedProfileMessage = document.getElementById("savedProfileMessage");
+        const firstStepButton = profileStep.querySelector('button[type="submit"]');
+
+        async function readSavedProfile() {
+            const response = await fetch("/api/profile", {
+                cache: "no-store",
+                signal: AbortSignal.timeout(30000)
+            });
+            const data = await response.json();
+            if (response.status === 409) return null;
+            if (!response.ok) throw new Error(data.message || "Could not retrieve saved profile.");
+            if (typeof data.name !== "string" || !Array.isArray(data.goals) ||
+                typeof data.currentFunds !== "number" || typeof data.remainingEssentials !== "number") {
+                throw new Error("Unexpected profile data from Java.");
+            }
+            return data;
+        }
+
+        async function checkSavedProfile() {
+            firstStepButton.disabled = true;
+            try {
+                const saved = await readSavedProfile();
+                savedProfileExists = saved !== null;
+                resumeButton.hidden = !savedProfileExists;
+                savedProfileMessage.textContent = saved
+                    ? "A saved profile was found. Resume it to keep your existing financial baseline."
+                    : "";
+                firstStepButton.disabled = false;
+            } catch (error) {
+                savedProfileMessage.textContent = "Could not check saved data: " + error.message + ". Check Java and refresh the page.";
+            }
+        }
+
+        resumeButton.addEventListener("click", async function() {
+            resumeButton.disabled = true;
+            firstStepButton.disabled = true;
+            try {
+                const saved = await readSavedProfile();
+                if (!saved) throw new Error("No saved profile found.");
+                profile.name = saved.name;
+                profile.availableFunds = saved.currentFunds;
+                profile.essentialExpenses = saved.remainingEssentials;
+                profile.savingsGoals = saved.goals.map(goal => ({
+                    name: goal.name,
+                    targetAmount: goal.target,
+                    currentSavings: goal.saved,
+                    targetDate: ""
+                }));
+                // The profile GET endpoint does not return questionnaire details.
+                profile.spendingHabits = {remainingExpenseEstimate: null};
+                document.getElementById("studentName").value = saved.name;
+                savedProfileMessage.textContent = "";
+                showDashboard();
+            } catch (error) {
+                savedProfileMessage.textContent = "Could not resume profile: " + error.message;
+            } finally {
+                resumeButton.disabled = false;
+                firstStepButton.disabled = false;
+            }
         });
+
+        // Dashboard management uses the same Java ledger as the console.
+        const incomeForm = document.getElementById("incomeForm");
+        const incomeDate = document.getElementById("incomeDate");
+        const incomeMessage = document.getElementById("incomeMessage");
+        const toggleIncomeForm = document.getElementById("toggleIncomeForm");
+        const historyMessage = document.getElementById("historyMessage");
+        const goalEditor = document.getElementById("dashboardGoalEditor");
+        const goalFields = document.getElementById("dashboardGoalFields");
+        const goalEditMessage = document.getElementById("dashboardGoalMessage");
+        const manageGoalsButton = document.getElementById("manageGoalsButton");
+        const dashboardAddGoal = document.getElementById("dashboardAddGoal");
+        let goalBaseline = "";
+
+        async function refreshSavedBalances() {
+            const saved = await readSavedProfile();
+            if (!saved) throw new Error("No saved profile found.");
+            profile.availableFunds = saved.currentFunds;
+            profile.essentialExpenses = saved.remainingEssentials;
+            intel("dashboardFunds").textContent = formatMoney(saved.currentFunds);
+            intel("dashboardEssentials").textContent = formatMoney(saved.remainingEssentials);
+            intel("dashboardProtected").textContent = formatMoney(saved.protectedSavings);
+            intel("dashboardProtected").classList.remove("pending");
+            applySavedGoals(saved.goals);
+        }
+
+        function setIncomeVisible(visible) {
+            incomeForm.hidden = !visible;
+            toggleIncomeForm.setAttribute("aria-expanded", String(visible));
+            toggleIncomeForm.textContent = visible ? "Close" : "+ Add income";
+            if (visible) {
+                incomeDate.max = localToday();
+                if (!incomeDate.value) incomeDate.value = localToday();
+                document.getElementById("incomeSource").focus();
+            }
+        }
+        toggleIncomeForm.addEventListener("click", () => {
+            if (!transactionBusy) setIncomeVisible(incomeForm.hidden);
+        });
+        incomeForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (transactionBusy) return;
+            incomeDate.max = localToday();
+            if (!incomeForm.reportValidity()) return;
+            const source = document.getElementById("incomeSource").value.trim();
+            const amount = Number(document.getElementById("incomeAmount").value);
+            if (!source || /[|\r\n]/.test(source) || !Number.isFinite(amount) || amount <= 0) {
+                incomeMessage.textContent = "Enter a valid income source and positive amount (no pipes or line breaks).";
+                return;
+            }
+            setTransactionBusy(true);
+            resetWebPurchase("Updating your financial records...");
+            resetIntelligence("Saving income to Java...");
+            incomeMessage.textContent = "Saving income...";
+            let saved = false;
+            try {
+                const data = await transactionRequest("POST", [
+                    "type=income", "amount=" + amount, "date=" + incomeDate.value, "source=" + source
+                ].join("\n"));
+                if (data.status !== "saved") throw new Error("Java did not confirm the save.");
+                saved = true;
+                incomeForm.reset();
+                setIncomeVisible(false);
+                await refreshAfterTransaction();
+                incomeMessage.textContent = "Income recorded successfully.";
+            } catch (error) {
+                incomeMessage.textContent = saved ? "Income saved, but the dashboard could not refresh." :
+                    "Could not confirm income: " + error.message + ". Check history before retrying.";
+                if (!saved) { try { await refreshAfterTransaction(); } catch (_) {} }
+            } finally { setTransactionBusy(false); }
+        });
+
+        async function goalRequest(body) {
+            const options = {method: body === undefined ? "GET" : "POST", cache:"no-store", signal:AbortSignal.timeout(30000)};
+            if (body !== undefined) {
+                options.headers = {"Content-Type":"text/plain; charset=UTF-8"};
+                options.body = body;
+            }
+            const response = await fetch("/api/goals", options);
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data.goals)) throw new Error(data.message || "Invalid goals response from Java.");
+            return data;
+        }
+        function applySavedGoals(goals) {
+            profile.savingsGoals = goals.map(g => ({name:g.name, targetAmount:g.target, currentSavings:g.saved, progressPercent:g.progressPercent}));
+            renderDashboardGoals();
+        }
+        function renderDashboardGoals() {
+            const list = document.getElementById("dashboardGoals");
+            list.replaceChildren();
+            const goals = profile.savingsGoals || [];
+            if (!goals.length) {
+                const empty = document.createElement("p");
+                empty.className = "dash-note";
+                empty.textContent = "No savings goals added yet.";
+                list.append(empty);
+            }
+            for (const goal of goals) {
+                const card = document.createElement("div");
+                card.className = "dash-goal";
+                const name = document.createElement("strong"); name.textContent = goal.name;
+                const amount = document.createElement("p");
+                amount.textContent = formatMoney(goal.currentSavings) + " saved / " + formatMoney(goal.targetAmount) + " target";
+                card.append(name, amount);
+                if (Number.isFinite(goal.progressPercent)) {
+                    const bar = document.createElement("div"); bar.className = "goal-progress";
+                    const fill = document.createElement("div"); fill.style.width = Math.max(0,Math.min(100,goal.progressPercent)) + "%";
+                    bar.setAttribute("role","progressbar"); bar.setAttribute("aria-label",goal.name);
+                    bar.setAttribute("aria-valuemin","0"); bar.setAttribute("aria-valuemax","100");
+                    bar.setAttribute("aria-valuenow",String(Math.max(0,Math.min(100,goal.progressPercent))));
+                    bar.append(fill); card.append(bar);
+                    const percentage = document.createElement("p"); percentage.textContent = goal.progressPercent + "% of target"; card.append(percentage);
+                }
+                list.append(card);
+            }
+        }
+        function updateDashboardGoalLimit() {
+            dashboardAddGoal.disabled = transactionBusy || goalFields.children.length >= MAX_GOALS;
+        }
+        function addDashboardGoal(goal = {}) {
+            if (goalFields.children.length >= MAX_GOALS) return;
+            const row = document.createElement("div"); row.className = "goal-card";
+            row.innerHTML = `<div class="goal-card-header"><strong>Goal</strong><button type="button" class="remove-goal">Remove</button></div>
+                <label>Goal name<input class="edit-goal-name" maxlength="100" required></label>
+                <div class="goal-fields"><label>Target (RM)<input class="edit-goal-target" type="number" min="0.01" step="0.01" required></label>
+                <label>Already saved (RM)<input class="edit-goal-saved" type="number" min="0" step="0.01" required></label></div>`;
+            row.querySelector(".edit-goal-name").value = goal.name ?? "";
+            row.querySelector(".edit-goal-target").value = goal.target ?? "";
+            row.querySelector(".edit-goal-saved").value = goal.saved ?? 0;
+            row.querySelector("button").addEventListener("click", () => { row.remove(); updateDashboardGoalLimit(); });
+            goalFields.append(row); updateDashboardGoalLimit();
+        }
+        function closeGoalEditor() {
+            goalEditor.hidden = true;
+            manageGoalsButton.setAttribute("aria-expanded","false");
+            manageGoalsButton.textContent = "Manage goals";
+        }
+        manageGoalsButton.addEventListener("click", async () => {
+            if (transactionBusy) return;
+            if (!goalEditor.hidden) { closeGoalEditor(); return; }
+            manageGoalsButton.disabled = true;
+            try {
+                const data = await goalRequest();
+                applySavedGoals(data.goals);
+                goalBaseline = JSON.stringify(data.goals);
+                goalFields.replaceChildren();
+                data.goals.forEach(addDashboardGoal);
+                goalEditor.hidden = false;
+                manageGoalsButton.setAttribute("aria-expanded","true");
+                manageGoalsButton.textContent = "Close";
+                goalEditMessage.textContent = "";
+                updateDashboardGoalLimit();
+            } catch (error) { goalEditMessage.textContent = error.message; }
+            finally { manageGoalsButton.disabled = transactionBusy; }
+        });
+        dashboardAddGoal.addEventListener("click", () => addDashboardGoal());
+        document.getElementById("cancelGoalEdit").addEventListener("click", closeGoalEditor);
+        goalEditor.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (transactionBusy || !goalEditor.reportValidity()) return;
+            const lines = [];
+            for (const row of goalFields.children) {
+                const name = row.querySelector(".edit-goal-name").value.trim();
+                const target = Number(row.querySelector(".edit-goal-target").value);
+                const saved = Number(row.querySelector(".edit-goal-saved").value);
+                if (!name || /[|\r\n]/.test(name) || !Number.isFinite(target) || target <= 0 || !Number.isFinite(saved) || saved < 0) {
+                    goalEditMessage.textContent = "Check goal names and amounts. Pipes and line breaks are not allowed.";
+                    return;
+                }
+                lines.push("goal=" + name + "|" + target + "|" + saved);
+            }
+            if (!window.confirm("Save this complete list of goals? Removed goals will no longer reserve savings.")) return;
+            setTransactionBusy(true);
+            goalEditMessage.textContent = "Saving goals...";
+            let saved = false;
+            try {
+                const current = await goalRequest();
+                if (JSON.stringify(current.goals) !== goalBaseline) throw new Error("Goals changed elsewhere. Close and reopen the editor before saving.");
+                const data = await goalRequest(lines.join("\n"));
+                saved = true;
+                applySavedGoals(data.goals);
+                closeGoalEditor();
+                await refreshAfterTransaction();
+                goalEditMessage.textContent = "Savings goals updated successfully.";
+            } catch (error) {
+                goalEditMessage.textContent = saved ? "Goals saved, but the dashboard could not refresh." : "Could not confirm goals: " + error.message;
+                if (!saved) { try { await refreshAfterTransaction(); } catch (_) {} }
+            } finally { setTransactionBusy(false); }
+        });
+
+        // Monthly report UI: fetch the exact report generated by the Java backend.
+        const monthlyReportForm = document.getElementById("monthlyReportForm");
+        const reportMonth = document.getElementById("reportMonth");
+        const generateReportButton = document.getElementById("generateReportButton");
+        const monthlyReportStatus = document.getElementById("monthlyReportStatus");
+        const monthlyReportOutput = document.getElementById("monthlyReportOutput");
+        const downloadReportButton = document.getElementById("downloadReportButton");
+        let reportRevision = 0;
+        let generatedReport = null;
+        let reportController = null;
+
+        reportMonth.max = localToday().slice(0, 7);
+        reportMonth.value = reportMonth.max;
+
+        function resetMonthlyReport(message = "Choose a month to generate a report.") {
+            reportRevision++;
+            if (reportController) reportController.abort();
+            reportController = null;
+            generatedReport = null;
+            monthlyReportOutput.hidden = true;
+            document.getElementById("monthlyReportText").textContent = "";
+            generateReportButton.disabled = false;
+            generateReportButton.textContent = "Generate report →";
+            monthlyReportStatus.textContent = message;
+        }
+
+        reportMonth.addEventListener("change", () => resetMonthlyReport());
+        monthlyReportForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (generateReportButton.disabled) return;
+            if (transactionBusy) {
+                monthlyReportStatus.textContent = "Finish saving your financial changes first.";
+                return;
+            }
+            reportMonth.max = localToday().slice(0, 7);
+            if (!monthlyReportForm.reportValidity()) return;
+            const month = reportMonth.value;
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > reportMonth.max) {
+                monthlyReportStatus.textContent = "Select a valid current or past month.";
+                return;
+            }
+            resetMonthlyReport("Generating report in Java…");
+            const revision = reportRevision;
+            const controller = new AbortController();
+            reportController = controller;
+            const timeout = setTimeout(() => controller.abort(), 30000);
+            generateReportButton.disabled = true;
+            generateReportButton.textContent = "Generating…";
+            try {
+                const response = await fetch("/api/report?month=" + encodeURIComponent(month), {
+                    method: "GET", cache: "no-store", headers: {Accept: "application/json"}, signal: controller.signal
+                });
+                if (!(response.headers.get("Content-Type") || "").includes("application/json")) {
+                    throw new Error("Java did not return a report. Check the report endpoint.");
+                }
+                const data = await response.json();
+                if (revision !== reportRevision) return;
+                if (!response.ok || data.status !== "saved" || typeof data.report !== "string" || !data.report.trim()) {
+                    throw new Error(data.message || "Report generation failed.");
+                }
+                generatedReport = { month, text: data.report };
+                document.getElementById("monthlyReportTitle").textContent = "Report · " + month;
+                document.getElementById("monthlyReportFile").textContent = "Saved by Java: " + (data.file || "reports/report_" + month + ".txt");
+                document.getElementById("monthlyReportText").textContent = data.report;
+                monthlyReportOutput.hidden = false;
+                monthlyReportStatus.textContent = "Monthly report generated successfully.";
+            } catch (error) {
+                if (revision !== reportRevision) return;
+                monthlyReportStatus.textContent = controller.signal.aborted
+                    ? "Report request timed out. Please try again."
+                    : "Could not generate report: " + error.message;
+            } finally {
+                clearTimeout(timeout);
+                if (revision === reportRevision) {
+                    reportController = null;
+                    generateReportButton.disabled = false;
+                    generateReportButton.textContent = "Generate report →";
+                }
+            }
+        });
+        downloadReportButton.addEventListener("click", () => {
+            if (!generatedReport) return;
+            const blob = new Blob([generatedReport.text], {type: "text/plain;charset=utf-8"});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "CentsibleSpends_Report_" + generatedReport.month + ".txt";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+
+        checkSavedProfile();
+
     </script>
 
 </body>

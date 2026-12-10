@@ -2,383 +2,63 @@
 
 console.log("[CentsibleSpends] Detector loaded");
 
-const checkoutKeywords = [
-    "checkout",
-    "payment details",
-    "order summary",
-    "review order",
-    "complete purchase",
-    "place order",
-    "pay now",
-    "total payment",
-    "grand total",
-    "amount due",
-    "jumlah bayaran",
-    "buat pesanan",
-    "bayar sekarang"
-];
+const checkoutHeading = /^(?:(?:secure )?checkout|payment details|order summary|review (?:your )?order|pembayaran|semak pesanan)\b/i;
+const paymentAction = /^(?:place (?:your )?order|pay now|pay(?:\s+(?=[\d$£€]|[A-Z]{2,3}\s*\d))|complete purchase|confirm order|submit order|make payment|buat pesanan|bayar sekarang)\b/i;
+const totalLabel = /^(grand total|order total|total payment|amount due|total payable|total amount|payment total|amount payable|estimated total|total to pay|order amount|payable amount|jumlah bayaran|jumlah keseluruhan|jumlah pembayaran|total pembayaran|total pesanan|total)\b\s*:?\s*/i;
+const moneyPattern = /^(?:(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|HKD|INR|US\$|S\$|A\$|Rp|[$€£¥₹])\s*\d[\d.,]*|\d[\d.,]*\s*(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|HKD|INR|€|£))$/i;
 
-const paymentKeywords = [
-    "place order",
-    "pay now",
-    "complete purchase",
-    "confirm order",
-    "submit order",
-    "make payment",
-    "buat pesanan",
-    "bayar sekarang"
-];
+function visible(element) {
+    return element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
+}
 
-const totalKeywords = [
-    "grand total",
-    "order total",
-    "total payment",
-    "amount due",
-    "total payable",
-    "total amount",
-    "payment total",
-    "amount payable",
-    "estimated total",
-    "total to pay",
-    "order amount",
-    "payable amount",
-    "jumlah bayaran",
-    "jumlah keseluruhan",
-    "jumlah pembayaran",
-    "total pembayaran",
-    "total pesanan"
-];
+function readText(element) {
+    return (element.innerText || element.value || element.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+}
 
-let lastResult = "";
+function hasVisibleMatch(selector, pattern) {
+    return Array.from(document.querySelectorAll(selector)).some(el => visible(el) && pattern.test(readText(el)));
+}
 
-
-// Check whether text contains any matching keyword
-
-function containsKeyword(text, keywords) {
-
-    for (let i = 0; i < keywords.length; i++) {
-
-        if (text.includes(keywords[i])) {
-            return true;
-        }
-
+function checkoutTotals() {
+    let priority = 0;
+    let labelled = false;
+    const amounts = new Set();
+    for (const el of document.querySelectorAll("span,div,label,strong,b,p,td,th,dt,dd,h2,h3,h4,tr,li")) {
+        if (el.childElementCount > 4 || el.textContent.trim().length > 120 || !visible(el)) continue;
+        const text = readText(el);
+        const match = text.match(totalLabel);
+        if (!match) continue;
+        let value = text.slice(match[0].length);
+        if (!value && el.nextElementSibling && visible(el.nextElementSibling)) value = readText(el.nextElementSibling);
+        value = value.replace(/^MYR\s*(?=RM\s*\d)/i, "");
+        if (!value || moneyPattern.test(value)) labelled = true;
+        if (!moneyPattern.test(value)) continue;
+        const label = match[1].toLowerCase();
+        const rank = label === "estimated total" ? 1 : label === "total" ? 2 : 3;
+        if (rank < priority) continue;
+        if (rank > priority) amounts.clear();
+        priority = rank;
+        amounts.add(value);
     }
-
-    return false;
-
+    return { labelled, amounts: [...amounts] };
 }
-
-
-// Check whether an element is visible
-
-function isVisible(element) {
-
-    const style = window.getComputedStyle(element);
-
-    return element.getClientRects().length > 0
-        && style.visibility === "visible"
-        && style.display !== "none";
-
-}
-
-
-// Extract checkout-related signals
 
 function detectCheckout() {
-
-    if (!document.body) {
-        return;
+    if (!document.body) return;
+    const route = /(?:^|\/)(?:checkouts?|payment|place[-_]order|review[-_]order)(?:\/|$)/i.test(location.pathname);
+    const heading = hasVisibleMatch("h1,h2,h3,h4,[role=heading]", checkoutHeading);
+    const action = hasVisibleMatch("button,[role=button],input[type=submit],a", paymentAction);
+    if (route || heading || action) {
+        const totals = checkoutTotals();
+        if ((route || heading) && action || totals.labelled && (route || heading || action)) {
+            showCheckoutOverlay(totals.amounts);
+            return;
+        }
     }
-
-    const url = window.location.pathname.toLowerCase();
-
-    const signals = {
-
-        checkoutURL:
-            /checkout|payment|place.order|review.order/
-                .test(url),
-
-        checkoutHeading: false,
-
-        paymentButton: false,
-
-        totalLabel: false
-
-    };
-
-
-    // Look for visible checkout headings
-
-    const headings = document.querySelectorAll(
-        "h1, h2, h3, h4, [role='heading']"
-    );
-
-    for (let i = 0; i < headings.length; i++) {
-
-        if (!isVisible(headings[i])) {
-            continue;
-        }
-
-        const text =
-            headings[i].innerText.toLowerCase();
-
-        if (containsKeyword(text, checkoutKeywords)) {
-
-            signals.checkoutHeading = true;
-            break;
-
-        }
-
-    }
-
-
-    // Look for payment-related buttons
-
-    const buttons = document.querySelectorAll(
-        "button, [role='button'], input[type='submit'], a"
-    );
-
-    for (let i = 0; i < buttons.length; i++) {
-
-        if (!isVisible(buttons[i])) {
-            continue;
-        }
-
-        const text = (
-            buttons[i].innerText ||
-            buttons[i].value ||
-            buttons[i].getAttribute("aria-label") ||
-            ""
-        ).trim().toLowerCase();
-
-        if (text.length <= 100 &&
-            containsKeyword(text, paymentKeywords)) {
-
-            signals.paymentButton = true;
-            break;
-
-        }
-
-    }
-
-
-    // Look for visible final-payment labels
-
-    const labels = document.querySelectorAll(
-        "span, label, strong, td, th, p, div"
-    );
-
-    for (let i = 0; i < labels.length; i++) {
-
-        const text = labels[i].textContent
-            .trim().toLowerCase();
-
-        if (text.length > 80) {
-            continue;
-        }
-
-        if (containsKeyword(text, totalKeywords)
-            && isVisible(labels[i])) {
-
-            signals.totalLabel = true;
-            break;
-
-        }
-
-    }
-
-
-    // Temporary detection test
-    // Final detection scoring will be handled by Java
-
-    const possibleCheckout =
-        (signals.checkoutURL ||
-         signals.checkoutHeading ||
-         signals.paymentButton)
-
-        &&
-
-        (signals.totalLabel ||
-         signals.paymentButton);
-
-
-     // Extract payment amount only on possible checkout pages
-
-if (possibleCheckout) {
-
-    const amounts = extractCheckoutAmount();
-
-    showCheckoutOverlay(amounts);
-
-} else {
-
-    lastAmountResult = "";
-
     dismissedPage = null;
-
     removeCheckoutOverlay();
-
-}  
-    // Only report when the detected signals change
-
-    const result = JSON.stringify(signals);
-
-    if (result !== lastResult) {
-
-        console.log("[CentsibleSpends] Checkout signals");
-
-        console.table(signals);
-
-        console.log(
-            "[CentsibleSpends] Possible checkout:",
-            possibleCheckout
-        );
-
-        lastResult = result;
-
-    }
-
 }
 
-// Universal checkout amount extraction
-
-let lastAmountResult = "";
-
-function extractCheckoutAmount() {
-
-    const candidates = new Set();
-
-    const labelPattern =
-        /^(grand total|order total|total payment|amount due|total payable|total amount|payment total|amount payable|estimated total|total to pay|payable amount|jumlah bayaran|jumlah pembayaran|total pembayaran|total pesanan|total)\b\s*(?:\([^)]*\))?\s*:?\s*/i;
-
-    const moneyPattern =
-        /^(?:(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|HKD|INR|US\s*\$|S\$|A\$|Rp|[$\u20ac\u00a3\u00a5\u20b9])\s*\d[\d.,]*|\d[\d.,]*\s*(?:MYR|RM|USD|SGD|EUR|GBP|AUD|CAD|IDR|CNY|JPY|\u20ac|\u00a3))$/i;
-
-    function cleanText(text) {
-
-        return (text || "")
-            .replace(/\s+/g, " ")
-            .trim();
-
-    }
-
-    function addCandidate(text) {
-
-        // Some checkout totals display both the MYR code and the RM symbol.
-        text = cleanText(text).replace(/^MYR\s*(?=RM\s*\d)/i, "");
-
-        if (moneyPattern.test(text)) {
-            candidates.add(text);
-        }
-
-    }
-
-    function checkCombinedText(element) {
-
-        if (!element || !isVisible(element)) {
-            return;
-        }
-
-        const text = cleanText(element.innerText);
-
-        if (text.length > 150) {
-            return;
-        }
-
-        const match = text.match(labelPattern);
-
-        if (match) {
-            addCandidate(text.slice(match[0].length));
-        }
-
-    }
-
-    const elements = document.querySelectorAll(
-        "span, div, label, strong, b, p, td, th, dt, dd, h2, h3, h4"
-    );
-
-    for (const element of elements) {
-
-        if (!isVisible(element)) {
-            continue;
-        }
-
-        const text = cleanText(element.innerText);
-
-        if (text.length > 100) {
-            continue;
-        }
-
-        const match = text.match(labelPattern);
-
-        if (!match) {
-            continue;
-        }
-
-        // Check label and price together
-
-        checkCombinedText(element);
-
-        // Check the next visible sibling
-
-        const sibling = element.nextElementSibling;
-
-        if (sibling && isVisible(sibling)) {
-
-            addCandidate(sibling.innerText);
-
-        }
-
-        // Check nearby parent containers
-
-        let parent = element.parentElement;
-
-        for (let level = 0; level < 3; level++) {
-
-            if (!parent) {
-                break;
-            }
-
-            checkCombinedText(parent);
-
-            parent = parent.parentElement;
-
-        }
-
-    }
-
-    const amounts = Array.from(candidates);
-
-    const result = JSON.stringify(amounts);
-
-    if (result !== lastAmountResult) {
-
-        console.log(
-            "[CentsibleSpends] Amount extraction running"
-        );
-
-        if (amounts.length === 0) {
-
-            console.log(
-                "[CentsibleSpends] No payment amount found"
-            );
-
-        } else {
-
-            console.log(
-                "[CentsibleSpends] Possible payment amounts:",
-                amounts
-            );
-
-        }
-
-        lastAmountResult = result;
-
-    }
-
-    return amounts;
-
-}
 // CentsibleSpends checkout overlay
 
 let overlayHost = null;
@@ -442,7 +122,13 @@ function renderAssessment(data, root) {
         return typeof value === "string" && value.trim() ? value.trim() : null;
     }
     row("Risk level", label(data.riskLevel));
-    if (data.amount != null) row("Purchase amount", money(data.amount));
+    if (data.originalCurrency && data.originalCurrency !== "MYR") {
+        row("Original checkout price", data.originalCurrency + " " + data.originalAmount);
+        row("Converted purchase (MYR)", money(data.convertedAmountMYR));
+        row("Reference rate", String(data.exchangeRateToMYR) + " MYR per " + data.originalCurrency);
+        row("Rate date / source", data.exchangeRateDate + " / Frankfurter" + (data.exchangeRateFallback ? " (cached fallback)" : ""));
+        row("Note", "Actual bank rates and fees may differ.");
+    } else if (data.amount != null) row("Purchase amount", money(data.amount));
     row("Unreserved funds", money(data.unreservedFunds));
     row("Predicted expenses", money(data.predictedExpenses));
     if (data.protectedSavings != null) row("Protected savings", money(data.protectedSavings));
@@ -661,7 +347,7 @@ function showCheckoutOverlay(amounts) {
                 <input
                     type="text"
                     id="checkoutAmount" aria-describedby="amountNote"
-                    placeholder="e.g. RM 194.00"
+                    placeholder="e.g. USD 50.00 or RM 194.00"
                 >
 
                 <p id="amountNote"></p>
@@ -735,7 +421,7 @@ function showCheckoutOverlay(amounts) {
             }
             timer = setTimeout(() => finish(() => {
                 result.textContent = "Assessment timed out. Please try again.";
-            }), 30000);
+            }), 45000);
             try {
                 chrome.runtime.sendMessage({ type: "ASSESS_PURCHASE", amount }, response => {
                     const error = chrome.runtime.lastError;

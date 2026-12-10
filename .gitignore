@@ -44,3 +44,10 @@ data/*.tmp
 reports/report_*.txt
 test-data/
 out/
+
+config.txt
+ai_log.txt
+data/*.txt
+build/
+build-farihin/
+test-data/
