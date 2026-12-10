@@ -2381,8 +2381,35 @@ document.getElementById("mainCategory")
     intel("intelBalance").style.color = hasForecast && projected !== null
         ? (projected < 0 ? "#ed969a" : "var(--accent)") : "";
 
-    intel("intelChartBasis").textContent =
-        "Weekly spending breakdown not yet available.";
+    const weekly = data.weeklySpending;
+const validWeeks = Array.isArray(weekly)
+    && weekly.length === 4
+    && weekly.every(v => Number.isFinite(v) && v >= 0);
+
+const hasWeeklyData = validWeeks
+    && data.weeklyExpenseCount > 0;
+
+intel("intelChart").dataset.ready = String(hasWeeklyData);
+
+const highestWeek = hasWeeklyData
+    ? Math.max(...weekly, 1) : 1;
+
+for (let i = 0; i < 4; i++) {
+    const show = hasWeeklyData
+        && i < data.weeklyElapsedWeeks;
+
+    intel("intelWeekValue" + (i + 1)).textContent =
+        show ? formatMoney(weekly[i]) : "—";
+
+    intel("intelWeekBar" + (i + 1)).style.height =
+        show ? (weekly[i] / highestWeek * 100) + "%" : "0%";
+}
+
+intel("intelChartBasis").textContent = hasWeeklyData
+    ? data.weeklyMonth + " · Recorded expenses only. Weeks cover days 1–7, 8–14, 15–21 and 22–end."
+    : validWeeks
+        ? "No expenses recorded this month yet."
+        : "Weekly spending data unavailable. Check Java connection.";
 
     const rawWarning = String(data.warningLevel || "").toUpperCase();
     const warning = ({OK:"LOW", CAUTION:"MEDIUM", WARNING:"HIGH"})[rawWarning] || rawWarning;

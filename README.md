@@ -85,7 +85,7 @@ Java adapts its financial forecasting model; the ILMU language model is not retr
 
 ### 02 · Predict — Be warned while there's still time to act
 
-The dashboard displays current funds, protected savings, unpaid essentials, predicted optional expenses, estimated spending budget, projected month-end balance and warnings. ILMU explains the outlook when available.
+The dashboard displays current funds, protected savings, unpaid essentials, predicted optional expenses, estimated spending budget, projected month-end balance and warnings. Its weekly spending chart displays actual recorded expenses for the current month (days 1–7, 8–14, 15–21 and 22–end), separately from forecast expenses. Income is excluded, and future weeks are left blank. ILMU explains the outlook when available.
 
 | Java calculation | Purpose |
 | :--- | :--- |
@@ -117,7 +117,7 @@ A purchase assessment is a what-if operation. It does not create a transaction o
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>💻 Financial management dashboard</b><br><br>Record income and expenses, view and delete transactions, restore saved profiles and monitor current balances.</td>
+<td width="50%" valign="top"><b>💻 Financial management dashboard</b><br><br>Record income and expenses, view and delete transactions, restore saved profiles, monitor current balances and view weekly spending totals calculated by Java.</td>
 <td width="50%" valign="top"><b>🎯 Multiple savings goals</b><br><br>Add, edit and remove goals, monitor progress and reserve saved funds before scoring purchases.</td>
 </tr>
 <tr>
@@ -190,7 +190,7 @@ flowchart TD
 | WIX1002 requirement | Implementation |
 | :--- | :--- |
 | Java backend | `CentsibleApp`, `FinanceManager`, `IntelligenceService`, `WebServer` |
-| Arrays and counters | `Transaction[]`, savings goal arrays and spending-record arrays |
+| Arrays and counters | `Transaction[]`, savings goal arrays, spending-record arrays and a `double[4]` array for weekly expense totals |
 | Inheritance and polymorphism | Abstract `Transaction` with `Income` and `Expense`; abstract `BehaviourProfile` with four subclasses |
 | Custom exception | `InvalidTransactionException` validates transactions and saved records; invalid inputs return readable errors |
 | File I/O | `FileManager` persists profiles, goals and transactions; `ReportGenerator` creates monthly TXT reports |
@@ -299,7 +299,7 @@ For a GUI demonstration, record fictional income and expenses, manage savings go
 | GET/POST `/api/profile` | Read or save the profile |
 | GET/POST/DELETE `/api/transactions` | Manage individual ledger transactions |
 | GET/POST `/api/goals` | Read or replace savings goals |
-| GET `/api/dashboard` | Dashboard data and ILMU guidance |
+| GET `/api/dashboard` | Dashboard data, weekly expense totals and ILMU guidance |
 | GET `/api/forecast` | Forecast and warning |
 | POST `/api/assess` | Purchase assessment, e.g. plain text `USD 50` |
 | GET `/api/report?month=2026-12` | Generate monthly TXT report |

@@ -32,6 +32,39 @@ public final class FinanceApi {
 
     private FinanceApi() { }
 
+    private static String weeklySpendingFields(
+            FinanceManager fm, LocalDate today) {
+
+        double[] weekly = new double[4];
+        int expenseCount = 0;
+        YearMonth month = YearMonth.from(today);
+
+        for (int i = 0; i < fm.getTransactionCount(); i++) {
+            Transaction t = fm.getTransaction(i);
+
+            if (t instanceof Expense
+                    && YearMonth.from(t.getDate()).equals(month)
+                    && !t.getDate().isAfter(today)) {
+
+                int week = Math.min(3,
+                    (t.getDate().getDayOfMonth() - 1) / 7);
+
+                weekly[week] += t.getAmount();
+                expenseCount++;
+            }
+        }
+
+        return String.format(Locale.ROOT,
+            "\"weeklySpending\":[%.2f,%.2f,%.2f,%.2f],"
+            + "\"weeklyExpenseCount\":%d,"
+            + "\"weeklyMonth\":\"%s\","
+            + "\"weeklyElapsedWeeks\":%d",
+            weekly[0], weekly[1], weekly[2], weekly[3],
+            expenseCount, month,
+            Math.min(4, (today.getDayOfMonth() - 1) / 7 + 1));
+    }
+
+
     /** What an endpoint does. Any of these exceptions become a readable JSON error. */
     private interface Action {
         String run(HttpExchange exchange, String body) throws InvalidTransactionException, IOException;
@@ -76,7 +109,7 @@ public final class FinanceApi {
             String facts;
             synchronized (app) {
                 base = app.getIntelligence().dashboardJson(today);
-                extra = app.getIntelligence().outlookFields(today);
+                extra = app.getIntelligence().outlookFields(today) + ", " + weeklySpendingFields(app.getFinance(), today);
                 facts = app.getIntelligence().outlookSummary(today);
             }
             String json = base.substring(0, base.length() - 1) + ", " + extra;
