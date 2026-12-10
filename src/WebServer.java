@@ -24,6 +24,7 @@ public class WebServer {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 8080), 0);
         ApiSecurity.loadConfig("config.txt");
         FinanceApi.register(server, app);
+        VisionApi.register(server, app);
         server.createContext("/health", exchange -> send(exchange, 200, "text/plain; charset=UTF-8", "CentsibleSpends backend is working!"));
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();

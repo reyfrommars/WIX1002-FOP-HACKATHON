@@ -628,6 +628,18 @@ select:focus {
         .report-output pre { font:13px/1.65 Consolas, "Courier New", monospace; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; max-height:450px; overflow:auto; margin:14px 0 0; }
         .report-output .finance-actions { justify-content:space-between; }
         @media(max-width:600px) { .report-controls { grid-template-columns:1fr; } .report-controls button { width:100%; } }
+    
+        /* Vision upload and explicit confirmation */
+        .vision-panel { background:var(--background); border:1px solid #568b76; border-radius:12px; padding:15px; margin:16px 0; }
+        .vision-panel summary { cursor:pointer; color:var(--accent); }
+        .vision-panel summary strong { display:block; color:var(--text); margin:6px 0; font-size:16px; }
+        .vision-panel summary .dash-note { display:block; }
+        .vision-body { margin-top:14px; }
+        .vision-panel input[type=file] { padding:10px; font-size:12px; }
+        .vision-consent { display:flex; align-items:flex-start; gap:10px; font-size:12px; line-height:1.6; color:var(--muted); }
+        .vision-consent input { width:17px; height:17px; flex-shrink:0; accent-color:var(--accent); }
+        .vision-panel button:disabled { opacity:.55; cursor:wait; }
+        .vision-review { padding:14px; border:1px solid var(--border); border-radius:10px; margin-top:14px; background:var(--surface); }
     </style>
 </head>
 
@@ -721,14 +733,10 @@ select:focus {
                     </p>
                 </div>
 
-                <div class="option unavailable">
-                    <span class="option-status">PLANNED</span>
+                <div class="option">
+                    <span class="option-status">AI ASSISTED</span>
                     <strong>Smart setup</strong>
-
-                    <p>
-                        Use financial screenshots to assist
-                        with onboarding.
-                    </p>
+                    <p>Continue to Step 2 to scan a financial screenshot using ILMU Vision. You can review the extracted balance before completing setup.</p>
                 </div>
 
                 <button type="submit">
@@ -745,6 +753,25 @@ select:focus {
                 <div class="eyebrow">Step 02 / 04</div>
                 <h2>Understand your finances.</h2>
                 <p class="description" id="greeting"></p>
+                <details class="vision-panel" id="financeVisionPanel">
+  <summary><span class="eyebrow">✦ ILMU VISION</span><strong>Smart financial setup</strong><span class="dash-note">Scan a bank or e-wallet screenshot to read an explicitly displayed balance. Other amounts stay as reference only.</span></summary>
+  <div class="vision-body">
+    <label for="financeVisionFile">Screenshot (PNG / JPEG, up to 4 MB)</label>
+    <input id="financeVisionFile" type="file" accept="image/png,image/jpeg">
+    <label class="vision-consent"><input type="checkbox" id="financeVisionConsent"> I agree to send this screenshot to ILMU for AI extraction. Remove names, account numbers and other sensitive details first.</label>
+    <p class="dash-note">The application does not save the uploaded image or scan reply locally. ILMU processes the image externally.</p>
+    <button type="button" id="financeVisionScan" class="secondary-button">✦ Scan screenshot</button>
+    <p id="financeVisionStatus" class="dash-note" role="status"></p>
+    <div id="financeVisionReview" hidden class="vision-review">
+      <strong>Review AI extraction</strong>
+      <p class="dash-note">AI can misread screenshots. Correct or fill any missing values; do not rely on guesses.</p>
+      <label for="financeVisionCurrency">Currency</label><select id="financeVisionCurrency"><option value="">Select or confirm currency</option><option value="MYR">MYR</option><option value="USD">USD</option><option value="SGD">SGD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="IDR">IDR</option><option value="CNY">CNY</option><option value="JPY">JPY</option><option value="HKD">HKD</option><option value="INR">INR</option></select>
+      <label for="financeVisionAmount">Available balance</label><input id="financeVisionAmount" type="text" inputmode="decimal" placeholder="Confirm amount" maxlength="12">
+      <p class="dash-note" id="financeVisionTotals"></p><p class="dash-note">Only a confirmed MYR balance can prefill setup. Include any other accounts and cash yourself. Money in/out totals are not automatically treated as monthly income or unpaid essentials.</p>
+      <button type="button" id="financeVisionApply">Confirm &amp; use balance</button>
+    </div>
+  </div>
+</details>
 
                 <label for="allowance">Monthly allowance (RM)</label>
                 <input type="number" id="allowance" placeholder="0.00"
@@ -1118,8 +1145,28 @@ select:focus {
                     <h2 id="webPurchaseHeading">Purchase intelligence</h2>
                     <p class="dash-note">Can you buy it — or can you actually afford it? Explore a possible purchase before paying, online or in store.</p>
                 </div>
-                <span class="purchase-tag">MANUAL ASSESSMENT</span>
+                <span class="purchase-tag">MANUAL + AI SCAN</span>
             </div>
+            <details class="vision-panel" id="checkoutVisionPanel">
+  <summary><span class="eyebrow">✦ ILMU VISION</span><strong>AI checkout scanner</strong><span class="dash-note">Scan the final checkout total and its currency. Review the result, then evaluate the purchase using the existing Java calculator.</span></summary>
+  <div class="vision-body">
+    <label for="checkoutVisionFile">Screenshot (PNG / JPEG, up to 4 MB)</label>
+    <input id="checkoutVisionFile" type="file" accept="image/png,image/jpeg">
+    <label class="vision-consent"><input type="checkbox" id="checkoutVisionConsent"> I agree to send this screenshot to ILMU for AI extraction. Remove names, account numbers and other sensitive details first.</label>
+    <p class="dash-note">The application does not save the uploaded image or scan reply locally. ILMU processes the image externally.</p>
+    <button type="button" id="checkoutVisionScan" class="secondary-button">✦ Scan screenshot</button>
+    <p id="checkoutVisionStatus" class="dash-note" role="status"></p>
+    <div id="checkoutVisionReview" hidden class="vision-review">
+      <strong>Review AI extraction</strong>
+      <img id="checkoutVisionPreview" alt="Original checkout screenshot for comparing the total" hidden style="display:block;max-width:100%;max-height:220px;object-fit:contain;border:1px solid var(--border);border-radius:8px;margin:12px 0;">
+      <p class="dash-note">Compare every digit and decimal point with the screenshot. AI can misread screenshots. Correct or fill any missing values; do not rely on guesses.</p>
+      <label for="checkoutVisionCurrency">Currency</label><select id="checkoutVisionCurrency"><option value="">Select or confirm currency</option><option value="MYR">MYR</option><option value="USD">USD</option><option value="SGD">SGD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="IDR">IDR</option><option value="CNY">CNY</option><option value="JPY">JPY</option><option value="HKD">HKD</option><option value="INR">INR</option></select>
+      <label for="checkoutVisionAmount">Final checkout total</label><input id="checkoutVisionAmount" type="text" inputmode="decimal" placeholder="Confirm amount" maxlength="12">
+      <p class="dash-note">This only fills the purchase form; it does not assess or record a transaction until you choose Evaluate purchase.</p>
+      <button type="button" id="checkoutVisionApply">Confirm &amp; use checkout total</button>
+    </div>
+  </div>
+</details>
             <div class="purchase-grid">
                 <form id="webPurchaseForm" class="purchase-form">
                     <label for="webPurchaseName">What are you buying? (optional)</label>
@@ -2749,6 +2796,107 @@ document.getElementById("mainCategory")
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
+
+
+        // Vision extraction is read-only. Apply is explicit, and still never submits a profile or purchase.
+        function connectVisionPanel(prefix, finance) {
+            const el = suffix => document.getElementById(prefix + "Vision" + suffix);
+            const file = el("File"), consent = el("Consent"), scan = el("Scan"), status = el("Status");
+            const review = el("Review"), amount = el("Amount"), currency = el("Currency"), apply = el("Apply");
+            let revision = 0, controller = null, previewUrl = null;
+            const preview = finance ? null : el("Preview");
+            function clearPreview() {
+                if (previewUrl) URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
+                if (preview) { preview.hidden = true; preview.removeAttribute("src"); }
+            }
+            function clearReview() {
+                clearPreview();
+                revision++;
+                if (controller) controller.abort();
+                controller = null;
+                scan.disabled = false;
+                amount.value = ""; currency.value = ""; review.hidden = true;
+                status.textContent = "";
+                if (finance) el("Totals").textContent = "";
+            }
+            file.addEventListener("change", clearReview);
+            consent.addEventListener("change", () => { if (!consent.checked) clearReview(); });
+            function validMoney(n) { return typeof n === "number" && Number.isFinite(n) && n >= 0; }
+            scan.addEventListener("click", async () => {
+                if (scan.disabled) return;
+                clearReview();
+                const image = file.files[0];
+                if (!image) { status.textContent = "Choose a screenshot first."; return; }
+                if (!["image/png", "image/jpeg"].includes(image.type) || image.size < 1 || image.size > 4000000) {
+                    status.textContent = "Choose a valid PNG or JPEG image up to 4 MB."; return;
+                }
+                if (!consent.checked) { status.textContent = "Please confirm that you agree to send the screenshot to ILMU."; return; }
+                const current = revision;
+                const request = new AbortController(); controller = request;
+                scan.disabled = true;
+                status.textContent = "Scanning with ILMU Vision…";
+                const timeout = setTimeout(() => request.abort(), 45000);
+                try {
+                    const response = await fetch("/api/vision/" + (finance ? "finance" : "checkout"), {
+                        method: "POST", headers: {"Content-Type": image.type, "X-Vision-Consent": "yes"},
+                        body: image, cache: "no-store", signal: request.signal
+                    });
+                    const data = await response.json();
+                    if (current !== revision) return;
+                    if (!response.ok || data.status !== "review") throw new Error(data.message || "Could not scan image.");
+                    currency.value = Array.from(currency.options).some(o => o.value && o.value === data.currency) ? data.currency : "";
+                    const value = finance ? data.balance : data.amount;
+                    amount.value = validMoney(value) ? String(value) : "";
+                    if (finance) {
+                        const prefixText = currency.value || "Unconfirmed currency";
+                        el("Totals").textContent = "Money in: " + (validMoney(data.moneyIn) ? prefixText + " " + data.moneyIn.toFixed(2) : "Not detected") + " · Money out: " + (validMoney(data.moneyOut) ? prefixText + " " + data.moneyOut.toFixed(2) : "Not detected");
+                    }
+                    if (preview) {
+                        previewUrl = URL.createObjectURL(image);
+                        preview.src = previewUrl;
+                        preview.hidden = false;
+                    }
+                    review.hidden = false;
+                    status.textContent = !finance && !validMoney(value)
+                        ? "The total could not be verified. Check the original screenshot and enter the exact amount manually."
+                        : "Compare the detected values with the original screenshot, including decimal points.";
+                    file.value = ""; // release the selected file after extraction
+                } catch (error) {
+                    if (current !== revision) return;
+                    status.textContent = request.signal.aborted ? "Scan timed out. Try again or enter values manually." : "Scan unavailable: " + error.message;
+                } finally {
+                    clearTimeout(timeout);
+                    if (current === revision) { scan.disabled = false; controller = null; }
+                }
+            });
+            apply.addEventListener("click", () => {
+                if (review.hidden) return;
+                const value = amount.value.trim();
+                if (!currency.value || !/^\d{1,9}(\.\d{1,2})?$/.test(value) || (!finance && Number(value) <= 0)) {
+                    status.textContent = "Confirm a supported currency and valid amount."; return;
+                }
+                if (finance) {
+                    if (currency.value !== "MYR") {
+                        status.textContent = "Your financial ledger is in MYR. Enter the correct MYR balance manually; foreign balance is not copied."; return;
+                    }
+                    document.getElementById("availableFunds").value = value;
+                    status.textContent = "Balance copied. Include all your funds and finish setup manually.";
+                } else {
+                    webPurchaseCurrency.value = currency.value;
+                    webPurchaseCurrency.dispatchEvent(new Event("change"));
+                    webPurchaseAmount.value = value;
+                    webPurchaseAmount.dispatchEvent(new Event("input", {bubbles:true}));
+                    status.textContent = "Checkout total copied. Select Evaluate purchase to assess it.";
+                }
+                review.hidden = true;
+                clearPreview();
+                amount.value = ""; currency.value = ""; consent.checked = false; file.value = "";
+                if (finance) el("Totals").textContent = "";
+            });
+        }
+        connectVisionPanel("finance", true);
+        connectVisionPanel("checkout", false);
 
         checkSavedProfile();
 

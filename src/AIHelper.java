@@ -13,32 +13,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.List;
 
-/**
- * Talks to the ILMU API (https://docs.ilmu.ai) with plain HttpURLConnection.
- * JSON requests are built with Strings and the reply is parsed with String methods (no libraries).
- *
- * config.txt (NOT committed, see config.example.txt):
- *   API_KEY=sk-...
- *   MODEL=ilmu-mini-v3.3              (optional)
- *   VISION_MODEL=ilmu-vision-v1.3     (optional, stretch feature)
- *   API_URL=https://api.ilmu.ai/v1/chat/completions   (optional)
- *
- * Java calculates. ILMU explains. If ILMU fails for any reason, ask() returns null and
- * getLastError() says why; the program keeps working with the Java assessment only.
- * Every reply that is shown to the student is appended to ai_log.txt.
- */
+/** ILMU text explanations and image extraction. Screenshots and image replies are never logged locally. */
 public class AIHelper {
     private static final String DEFAULT_URL = "https://api.ilmu.ai/v1/chat/completions";
     private static final String DEFAULT_MODEL = "ilmu-mini-v3.3";
     private static final String DEFAULT_VISION_MODEL = "ilmu-vision-v1.3";
     private static final int CONNECT_TIMEOUT_MS = 5000;
     private static final int READ_TIMEOUT_MS = 12000;
+    static final int MAX_IMAGE_BYTES = 4_000_000;
     private static final String SYSTEM_PROMPT =
         "You are CentsibleSpends, a friendly financial assistant for Malaysian university students. "
       + "Explain the numbers you are given in simple English, in at most 3 short sentences. "
       + "Never invent or recalculate numbers; use the amounts exactly as given (in RM). "
       + "Do not give investment advice.";
-
     private final String configFile;
     private final String logFile;
     private String apiKey = "";
@@ -46,8 +33,6 @@ public class AIHelper {
     private String model = DEFAULT_MODEL;
     private String visionModel = DEFAULT_VISION_MODEL;
     private String lastError = "";
-
-    // tiny cache so refreshing the dashboard does not call ILMU again for the same numbers
     private String lastPrompt = null;
     private String lastReply = null;
 
@@ -57,7 +42,6 @@ public class AIHelper {
         readConfig();
     }
 
-    /** Reads KEY=value lines from config.txt. A missing file just means AI is switched off. */
     private void readConfig() {
         try {
             List<String> lines = Files.readAllLines(Path.of(configFile), StandardCharsets.UTF_8);
@@ -78,16 +62,11 @@ public class AIHelper {
         }
     }
 
-    /** True when config.txt has a real key (not the placeholder). */
     public boolean isConfigured() {
         return !apiKey.isEmpty() && !apiKey.equals("YOUR_API_KEY_HERE");
     }
-
     public String getLastError() { return lastError; }
 
-    // ============================================================ public API
-
-    /** Sends one prompt to ILMU. Returns the reply text, or null if ILMU is unavailable. */
     public synchronized String ask(String prompt) {
         if (prompt == null || prompt.trim().isEmpty()) {
             lastError = "Empty prompt.";
@@ -106,38 +85,37 @@ public class AIHelper {
         return reply;
     }
 
-    /** Personalised explanation of a Java assessment. Null if AI is unavailable. */
     public String explainPurchase(AffordabilityCalculator.Result result) {
         return ask("A student is thinking about buying something. " + result.toPromptSummary()
                 + " Explain whether this purchase fits their budget and give one practical tip.");
     }
-
-    /** Short explanation of the dashboard outlook. Null if AI is unavailable. */
     public String explainOutlook(String facts) {
         return ask("Here is a student's monthly financial outlook calculated by Java: " + facts
                 + " Summarise what this means for them and give one practical tip.");
     }
 
-    /**
-     * STRETCH (ILMU Vision): sends a screenshot (PNG/JPG) and a question about it.
-     * Uses the OpenAI-compatible image_url format with a base64 data URL.
-     */
+    /** Existing console interface: delegates to the same bounded, in-memory image method. */
     public synchronized String askWithImage(String prompt, Path image) {
-        byte[] bytes;
-        try {
-            if (Files.size(image) > 4_000_000) {
-                lastError = "Image is larger than 4 MB.";
-                return null;
-            }
-            bytes = Files.readAllBytes(image);
+        try (InputStream in = Files.newInputStream(image)) {
+            byte[] bytes = in.readNBytes(MAX_IMAGE_BYTES + 1);
+            String name = image.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            String mime = name.endsWith(".png") ? "image/png" :
+                (name.endsWith(".jpg") || name.endsWith(".jpeg")) ? "image/jpeg" : "";
+            return askWithImage(prompt, bytes, mime);
         } catch (IOException e) {
-            lastError = "Could not read image: " + e.getMessage();
+            lastError = "Could not read image.";
             return null;
         }
-        String name = image.getFileName().toString().toLowerCase();
-        String mime = name.endsWith(".png") ? "image/png" : (name.endsWith(".jpg") || name.endsWith(".jpeg")) ? "image/jpeg" : null;
-        if (mime == null) {
-            lastError = "Only .png, .jpg or .jpeg screenshots are supported.";
+    }
+
+    /** Upload interface: no temporary files, no screenshot or extracted reply in ai_log.txt. */
+    public synchronized String askWithImage(String prompt, byte[] bytes, String mime) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_IMAGE_BYTES) {
+            lastError = "Image must be between 1 byte and 4 MB.";
+            return null;
+        }
+        if (!validImage(bytes, mime)) {
+            lastError = "Only matching PNG or JPEG images are supported.";
             return null;
         }
         String dataUrl = "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
@@ -145,12 +123,21 @@ public class AIHelper {
                 + "{\"role\":\"user\",\"content\":["
                 + "{\"type\":\"text\",\"text\":\"" + escape(prompt) + "\"},"
                 + "{\"type\":\"image_url\",\"image_url\":{\"url\":\"" + dataUrl + "\"}}]}]}";
-        String reply = send(body);
-        if (reply != null) log("IMAGE: " + image.getFileName() + " | PROMPT: " + prompt, reply);
-        return reply;
+        return send(body);
     }
 
-    // ============================================================ HTTP
+    static boolean validImage(byte[] b, String mime) {
+        if (b == null) return false;
+        if ("image/png".equals(mime)) {
+            int[] signature = {137,80,78,71,13,10,26,10};
+            if (b.length <= signature.length) return false;
+            for (int i = 0; i < signature.length; i++) if ((b[i] & 255) != signature[i]) return false;
+            return true;
+        }
+        return "image/jpeg".equals(mime) && b.length > 4 && (b[0] & 255) == 255 &&
+            (b[1] & 255) == 216 && (b[2] & 255) == 255 &&
+            (b[b.length-2] & 255) == 255 && (b[b.length-1] & 255) == 217;
+    }
 
     private String send(String jsonBody) {
         if (!isConfigured()) {
@@ -192,7 +179,6 @@ public class AIHelper {
             if (conn != null) conn.disconnect();
         }
     }
-
     private static String readAll(InputStream in) throws IOException {
         try (InputStream input = in) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -205,29 +191,23 @@ public class AIHelper {
             return buffer.toString(StandardCharsets.UTF_8);
         }
     }
-
-    // ============================================================ JSON with Strings
-
-    /** Escapes text so it can be placed inside a JSON string. */
     public static String escape(String s) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '"':  sb.append("\\\""); break;
+                case '"': sb.append("\\\""); break;
                 case '\\': sb.append("\\\\"); break;
                 case '\n': sb.append("\\n"); break;
                 case '\r': sb.append("\\r"); break;
                 case '\t': sb.append("\\t"); break;
                 default:
-                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int)c));
                     else sb.append(c);
             }
         }
         return sb.toString();
     }
-
-    /** Finds choices[0].message.content in an OpenAI-style reply. */
     static String extractContent(String json) {
         int choices = json.indexOf("\"choices\"");
         if (choices == -1) return null;
@@ -235,15 +215,13 @@ public class AIHelper {
         if (message == -1) return null;
         return extractString(json.substring(message), "\"content\"");
     }
-
-    /** Returns the string value that follows the given "key", or null if missing / not a string. */
     static String extractString(String json, String quotedKey) {
         int k = json.indexOf(quotedKey);
         if (k == -1) return null;
         int i = k + quotedKey.length();
         while (i < json.length() && (json.charAt(i) == ' ' || json.charAt(i) == ':' || json.charAt(i) == '\n'
                 || json.charAt(i) == '\r' || json.charAt(i) == '\t')) i++;
-        if (i >= json.length() || json.charAt(i) != '"') return null;   // e.g. "content": null
+        if (i >= json.length() || json.charAt(i) != '"') return null;
         StringBuilder sb = new StringBuilder();
         for (i = i + 1; i < json.length(); i++) {
             char c = json.charAt(i);
@@ -262,22 +240,16 @@ public class AIHelper {
                             i += 4;
                         }
                         break;
-                    default: sb.append(e);    // \" \\ \/
+                    default: sb.append(e);
                 }
-            } else {
-                sb.append(c);
-            }
+            } else sb.append(c);
         }
-        return null;   // unterminated string
+        return null;
     }
-
-    // ============================================================ ai_log.txt
-
     private void log(String question, String reply) {
         String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        String entry = "[" + time + "] model=" + (question.startsWith("IMAGE") ? visionModel : model) + System.lineSeparator()
-                + question + System.lineSeparator()
-                + "REPLY: " + reply + System.lineSeparator()
+        String entry = "[" + time + "] model=" + model + System.lineSeparator()
+                + question + System.lineSeparator() + "REPLY: " + reply + System.lineSeparator()
                 + "----" + System.lineSeparator();
         try {
             Files.writeString(Path.of(logFile), entry, StandardCharsets.UTF_8,
