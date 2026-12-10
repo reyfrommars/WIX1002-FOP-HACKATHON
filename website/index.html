@@ -2038,7 +2038,7 @@ function syncExpenseHistory() {
             purchaseField("webPurchaseConfidence").textContent = webPurchaseText(data.confidence);
             purchaseField("webPurchaseInsight").textContent = typeof data.aiExplanation === "string" && data.aiExplanation.trim()
                 ? data.aiExplanation : "AI explanation unavailable. The Java assessment is still available.";
-            webPurchaseStatus.textContent = "Server assessment received. Your session profile is not yet synchronised.";
+            webPurchaseStatus.textContent = "Assessment received from Java using your saved financial profile.";
         }
 
         webPurchaseForm.addEventListener("input", () => resetWebPurchase());

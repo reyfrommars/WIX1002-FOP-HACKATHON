@@ -9,14 +9,34 @@ public class WebServer {
 
     public static void main(String[] args) throws IOException {
 
+        // Reload saved financial data (data/*.txt) before accepting requests
+        CentsibleApp app = new CentsibleApp("data", "reports", "config.txt", "ai_log.txt");
+        String warnings = app.load();
+        if (!warnings.isEmpty()) System.out.print("Data warnings:\n" + warnings);
+
+        start(app);
+
+        System.out.println("CentsibleSpends server started!");
+        System.out.println("http://localhost:8080/");
+        System.out.println("http://localhost:8080/health");
+        System.out.println(app.getAI().isConfigured()
+            ? "ILMU API key found in config.txt."
+            : "ILMU API key not found: AI explanations are off (Java assessments still work).");
+    }
+
+    /** Starts the server on 127.0.0.1:8080. Also used by the console menu (Main). */
+    public static HttpServer start(CentsibleApp app) throws IOException {
+
         // Create a local web server
         HttpServer server = HttpServer.create(
             new InetSocketAddress("127.0.0.1", 8080), 0
         );
 
-        // Farihin's intelligence layer: receives the website's data from localhost
-        final IntelligenceService intelligence = new IntelligenceService();
-        IntelligenceApi.register(server, intelligence);
+        // Only this computer's website / extension may use the API
+        ApiSecurity.loadConfig("config.txt");
+
+        // Farihin's intelligence + Hafsa's finance classes, with .txt persistence (Kefin)
+        FinanceApi.register(server, app);
 
         // Create a test endpoint
         server.createContext("/health", exchange -> {
@@ -36,6 +56,21 @@ public class WebServer {
         // Serve the onboarding website
 server.createContext("/", exchange -> {
 
+    String path = exchange.getRequestURI().getPath();
+
+    // Unknown API paths get a JSON 404 instead of the website
+    if (!path.equals("/") && !path.equals("/index.html")) {
+        byte[] notFound = (path.startsWith("/api/")
+            ? "{\"message\":\"Unknown API endpoint.\"}"
+            : "Not found").getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", path.startsWith("/api/")
+            ? "application/json; charset=UTF-8" : "text/plain; charset=UTF-8");
+        exchange.sendResponseHeaders(404, notFound.length);
+        exchange.getResponseBody().write(notFound);
+        exchange.close();
+        return;
+    }
+
     String html = Files.readString(
         Path.of("website/index.html")
     );
@@ -52,8 +87,7 @@ server.createContext("/", exchange -> {
     exchange.getResponseBody().write(bytes);
     exchange.close();
 });
-// Temporary checkout assessment endpoint
-// Financial algorithms will be integrated later
+// Checkout assessment endpoint: validates the RM amount, then Java scores it and ILMU explains it
 
 server.createContext("/api/assess", exchange -> {
 
@@ -67,7 +101,7 @@ server.createContext("/api/assess", exchange -> {
         response =
             "{\"message\":\"POST required.\"}";
 
-    } else if (!IntelligenceApi.isAllowedRequest(exchange)) {
+    } else if (!ApiSecurity.isAllowed(exchange)) {
 
         statusCode = 403;
 
@@ -131,8 +165,9 @@ if (amount.matches("(?i).+\\s*(RM|MYR)$")) {
 
                 statusCode = 200;
 
-                // Java assessment: score, risk, forecast (Farihin) - falls back to "pending" until setup is done
-                response = IntelligenceApi.buildAssessResponse(intelligence, price);
+                // Java assessment: score, risk, forecast (Farihin) + ILMU explanation (Kefin).
+                // Falls back to "pending" until setup is done, and works without AI.
+                response = FinanceApi.buildAssessResponse(app, price);
 
             }
 
@@ -158,8 +193,6 @@ if (amount.matches("(?i).+\\s*(RM|MYR)$")) {
 
 });
         server.start();
-
-        System.out.println("CentsibleSpends server started!");
-        System.out.println("http://localhost:8080/health");
+        return server;
     }
 }

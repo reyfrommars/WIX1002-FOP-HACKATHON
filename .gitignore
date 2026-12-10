@@ -38,3 +38,9 @@ target/
 # Generated AI logs
 ai_log.txt
 
+# Personal financial records and generated reports (keep them on your own computer)
+data/*.txt
+data/*.tmp
+reports/report_*.txt
+test-data/
+out/

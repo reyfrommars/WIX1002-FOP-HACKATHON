@@ -1,0 +1,62 @@
+Run on 2026-12-10T09:01:31.726173785
+=== 1. Build a mixed ledger ===
+  T0001  2026-12-08 INCOME  Income - Allowance              +500.00
+  T0002  2026-12-09 EXPENSE Food (optional) - Nasi lemak     -12.50
+  T0003  2026-12-10 EXPENSE Rent (essential) - December rent    -300.00
+  T0004  2026-11-10 EXPENSE Shopping (optional) - History only     -80.00
+  T0005  2026-12-10 EXPENSE Transport (optional)              -7.40
+PASS  current funds = 1000 + 500 - 12.50 - 300 - 7.40
+PASS  remaining essentials = 300 - 300 paid
+PASS  protected savings = 250
+
+=== 2. Save to .txt and reload into a NEW FinanceManager ===
+transactions.txt:
+  INCOME|T0001|2026-12-08|500.0|Allowance|APP
+  EXPENSE|T0002|2026-12-09|12.5|Nasi lemak|APP|Food|false
+  EXPENSE|T0003|2026-12-10|300.0|December rent|APP|Rent|true
+  EXPENSE|T0004|2026-11-10|80.0|History only|APP|Shopping|false
+  EXPENSE|T0005|2026-12-10|7.4||WEB|Transport|false
+PASS  reload had no warnings
+PASS  same number of transactions
+PASS  subclasses preserved (Income stays Income, Expense stays Expense)
+PASS  IDs preserved
+PASS  dates preserved
+PASS  amounts preserved
+PASS  reloaded T0001 is an Income
+PASS  reloaded T0003 is an essential Expense
+PASS  website origin preserved
+PASS  balance identical after reload
+PASS  goals reloaded
+PASS  setup date reloaded
+PASS  new ID continues after reload (T0006)
+
+=== 3. Runtime dispatch through a Transaction[] array ===
+  Income   T0001 getBalanceImpact() = +500.00
+  Expense  T0002 getBalanceImpact() = -12.50
+  Expense  T0003 getBalanceImpact() = -300.00
+  Expense  T0004 getBalanceImpact() = -80.00
+PASS  Income is +, Expense is - (sum = 500 - 12.50 - 300 - 80 = 107.50)
+
+=== 4. InvalidTransactionException ===
+PASS  negative amount -> InvalidTransactionException: "Amount must be a positive number."
+PASS  zero amount -> InvalidTransactionException: "Amount must be a positive number."
+PASS  future date -> InvalidTransactionException: "Date cannot be in the future."
+PASS  corrupt file line -> InvalidTransactionException: "Corrupt transaction line: EXPENSE|T0009|not-a-date|5|x|APP|Food|false"
+PASS  unknown type in file -> InvalidTransactionException: "Unknown transaction type or wrong field count: TRANSFER|T0009|2026-01-01|5|x|APP"
+PASS  bad website expense -> InvalidTransactionException: "Invalid date or amount on expense line 1."
+PASS  bad website sync changed nothing
+
+=== 5. Corrupt line in file is skipped, the rest still loads ===
+  warning: transactions.txt line 6 skipped: Corrupt transaction line: GARBAGE LINE
+PASS  5 good transactions loaded, bad line reported
+
+=== 6. Assessment uses reloaded data (Hafsa -> Farihin) ===
+Affordability score : 94/100 (LOW risk)
+Funds after savings and essentials : RM940.10
+Predicted optional spending (rest of month) : RM118.52
+Purchase amount : RM200.00
+Projected balance after purchase : RM621.58
+Spending pattern : LATE_MONTH | Prediction confidence : MEDIUM
+PASS  unreserved funds come from FinanceManager
+
+RESULT: 26 passed, 0 failed

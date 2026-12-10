@@ -82,6 +82,9 @@ public class IntelligenceService {
     /** Records used for the forecast (Kefin's FileManager saves/reloads these). */
     public synchronized SpendingHistory getHistory() { return history; }
 
+    /** Added by Kefin: history now comes from FinanceManager's saved transactions (website + console). */
+    public synchronized void useHistory(SpendingHistory h) { history = (h == null) ? new SpendingHistory() : h; }
+
     private FinancialPosition money() { return hafsaPosition != null ? hafsaPosition : position; }
 
     // ------------------------------------------------------------ forecasting
@@ -165,5 +168,64 @@ public class IntelligenceService {
 
     static String escape(String s) {
         return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+    }
+
+    // ------------------------------------------------------------ added by Kefin: forecast + warnings
+
+    /** Warning level for the month-end outlook: OK, CAUTION or WARNING. */
+    private static String warningLevel(double projected, double unreserved) {
+        if (projected < 0) return "WARNING";
+        if (unreserved <= 0 || projected < 0.10 * unreserved) return "CAUTION";
+        return "OK";
+    }
+
+    private static String warningMessage(String level, double projected) {
+        if (level.equals("WARNING")) return String.format(Locale.US,
+                "You may be short by RM%.2f at month-end before any extra purchases.", -projected);
+        if (level.equals("CAUTION")) return String.format(Locale.US,
+                "You may have only RM%.2f left at month-end. Avoid non-essential purchases.", projected);
+        return String.format(Locale.US, "On track: about RM%.2f should be left at month-end.", projected);
+    }
+
+    /** JSON for GET /api/forecast: month-end projection, warning level and a safe daily spend. */
+    public synchronized String forecastJson(LocalDate today) {
+        if (position == null) throw new IllegalStateException("Profile not set up yet.");
+        Forecast f = forecast(today);
+        double unreserved = money().getUnreservedFunds();
+        double projected = unreserved - f.amount;
+        int daysLeft = YearMonth.from(today).lengthOfMonth() - today.getDayOfMonth() + 1;
+        String level = warningLevel(projected, unreserved);
+        return String.format(Locale.US,
+            "{\"date\": \"%s\", \"daysLeftInMonth\": %d, \"unreservedFunds\": %.2f, \"predictedExpenses\": %.2f, "
+          + "\"projectedBalance\": %.2f, \"safeDailySpend\": %.2f, \"warningLevel\": \"%s\", \"warningMessage\": \"%s\", "
+          + "\"spendingPattern\": \"%s\", \"confidence\": \"%s\", \"forecastBasis\": \"%s\"}",
+            today, daysLeft, unreserved, f.amount, projected, Math.max(0, projected) / daysLeft, level,
+            escape(warningMessage(level, projected)), f.profile.getPatternName(),
+            f.basis.equals("NONE") ? "LOW" : f.profile.getConfidence(), f.basis);
+    }
+
+    /** Extra dashboard fields (projected balance + warning), appended by FinanceApi. */
+    public synchronized String outlookFields(LocalDate today) {
+        if (position == null) throw new IllegalStateException("Profile not set up yet.");
+        Forecast f = forecast(today);
+        double unreserved = money().getUnreservedFunds();
+        double projected = unreserved - f.amount;
+        String level = warningLevel(projected, unreserved);
+        return String.format(Locale.US, "\"projectedBalance\": %.2f, \"warningLevel\": \"%s\", \"warningMessage\": \"%s\"",
+                projected, level, escape(warningMessage(level, projected)));
+    }
+
+    /** Plain-text facts about the month for the ILMU prompt and the console. */
+    public synchronized String outlookSummary(LocalDate today) {
+        if (position == null) throw new IllegalStateException("Profile not set up yet.");
+        Forecast f = forecast(today);
+        double unreserved = money().getUnreservedFunds();
+        double projected = unreserved - f.amount;
+        String level = warningLevel(projected, unreserved);
+        return String.format(Locale.US,
+            "Funds available after savings and essentials: RM%.2f. Predicted optional spending for the rest of the month: RM%.2f. "
+          + "Projected month-end balance: RM%.2f. Warning level: %s. Spending pattern: %s. Prediction confidence: %s.",
+            unreserved, f.amount, projected, level, f.profile.getPatternName(),
+            f.basis.equals("NONE") ? "LOW" : f.profile.getConfidence());
     }
 }

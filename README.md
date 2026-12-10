@@ -332,6 +332,30 @@ If you encounter conflicts, coordinate with the team before resolving them.
 
 </details>
 
+### Backend quick reference
+
+| Command (from the repository root) | What it does |
+| --- | --- |
+| `java src/WebServer.java` | Website + API on localhost:8080 (reloads `data/*.txt` on startup) |
+| `java src/Main.java` | Scanner console menu (option 13 also starts the website) |
+| `java src/TransactionPersistenceTest.java` | Mixed Income/Expense save + reload test, writes `reports/transaction_test_evidence.txt` |
+
+On JDK 21 or older, compile first: `javac -d out src/*.java`, then `java -cp out WebServer` (or `Main`).
+
+**ILMU:** copy `config.example.txt` to `config.txt` and put your key after `API_KEY=`. Without a key the app still works and shows the Java assessment only. Replies that are shown are logged in `ai_log.txt`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET/POST /api/profile` | Onboarding profile (website text format) |
+| `POST /api/expenses` | Website expense list |
+| `GET/POST/DELETE /api/transactions` | Income and expenses (`type=income` or `type=expense`, `amount=`, `date=`, `category=`, `essential=`, `source=`) |
+| `GET/POST /api/goals` | Savings goals (`goal=name\|target\|saved`) |
+| `GET /api/dashboard`, `GET /api/forecast` | Outlook, month-end projection and warning, ILMU explanation |
+| `POST /api/assess` | Affordability score + ILMU explanation |
+| `GET /api/report?month=2026-12` | Writes `reports/report_2026-12.txt` |
+
+Only requests from this computer's website or the CentsibleSpends extension are accepted (see `ApiSecurity`).
+
 ### Website
 
 In PowerShell, from the repository root:

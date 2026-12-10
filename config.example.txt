@@ -1,1 +1,10 @@
+# Copy this file to config.txt (config.txt is git-ignored - never commit your real key).
 API_KEY=YOUR_API_KEY_HERE
+
+# Optional settings (defaults shown)
+# MODEL=ilmu-mini-v3.3
+# VISION_MODEL=ilmu-vision-v1.3
+# API_URL=https://api.ilmu.ai/v1/chat/completions
+
+# Optional: only accept requests from YOUR Chrome extension (id from chrome://extensions)
+# EXTENSION_ID=abcdefghijklmnopabcdefghijklmnop
