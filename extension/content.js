@@ -430,7 +430,13 @@ function showCheckoutOverlay(amounts) {
                         else if (!response?.success || !response.data) {
                             result.textContent = typeof response?.message === "string" && response.message ||
                                 "Assessment unavailable. Please try again.";
-                        } else renderAssessment(response.data, root);
+                        } else if (response.data.affordabilityScore !== undefined) {
+                            renderAssessment(response.data, root);
+                        } else {
+                            result.textContent = "Java verified your checkout amount: RM" +
+                                Number(response.data.amount).toFixed(2) + ". " +
+                                (response.data.message || "Financial analysis pending.");
+                        }
                     });
                 });
             } catch {
